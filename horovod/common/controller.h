@@ -19,10 +19,12 @@
 
 #include <iostream>
 #include <queue>
+#include <unordered_set>
 #include <vector>
 
 #include "global_state.h"
 #include "group_table.h"
+#include "mgwfbp_config.h"
 #include "parameter_manager.h"
 #include "response_cache.h"
 #include "stall_inspector.h"
@@ -224,6 +226,29 @@ protected:
   ParameterManager& parameter_manager_;
 
   GroupTable& group_table_;
+
+  // MG-WFBP group completion tracking
+  // Maps MG-WFBP group_id -> set of tensor names that are ready (normalized names)
+  std::unordered_map<int, std::unordered_set<std::string>> mgwfbp_ready_tensors_;
+
+  // Helper to normalize tensor name (strip "allreduce." prefix)
+  static std::string NormalizeTensorName(const std::string& name);
+
+  // Check if an MG-WFBP group has all its tensors ready
+  bool IsMGWFBPGroupComplete(int group_id) const;
+
+  // Get the list of tensor names for a complete MG-WFBP group (with allreduce. prefix)
+  std::vector<std::string> GetMGWFBPGroupTensorNames(int group_id) const;
+
+  // Clear MG-WFBP tracking state (call at end of iteration or when group is processed)
+  void ClearMGWFBPGroup(int group_id);
+
+  // Process tensors using MG-WFBP group completion logic
+  // Returns true if MG-WFBP handling was applied, false if baseline logic should be used
+  bool ProcessMGWFBPGroups(std::deque<Request>& message_queue,
+                           std::vector<std::string>& ready_to_reduce,
+                           HorovodGlobalState& state,
+                           ResponseList& response_list);
 };
 
 } // namespace common

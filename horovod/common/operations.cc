@@ -37,6 +37,7 @@
 #include "hashes.h"
 #include "logging.h"
 #include "message.h"
+#include "mgwfbp_group_tracker.h"
 #include "nvtx_op_range.h"
 #include "ops/operation_manager.h"
 #include "parameter_manager.h"
@@ -688,6 +689,58 @@ void BackgroundThreadLoop(HorovodGlobalState& state) {
   state.initialization_done = true;
   LOG(INFO, horovod_global.global_controller->GetRank())
       << "Horovod initialized";
+
+  // Initialize MG-WFBP group tracker if config is enabled
+  // Note: Using block scope to avoid goto-crosses-initialization error
+  {
+    auto& group_tracker = GetGlobalGroupTracker();
+    if (group_tracker.Initialize()) {
+      // Set up callback for when a group is complete
+      // This callback adds all tensors in the completed group to the queue together
+      group_tracker.SetGroupCompleteCallback(
+          [&state](int group_id, std::vector<TrackedTensorEntry>& tracked_entries) {
+            LOG(INFO) << "MG-WFBP: Group " << group_id << " complete, submitting "
+                      << tracked_entries.size() << " tensors to queue";
+
+            if (tracked_entries.empty()) {
+              return;
+            }
+
+            // Get process set from first entry
+            int32_t process_set_id = tracked_entries[0].entry.process_set_id;
+            auto& process_set = state.process_set_table.Get(process_set_id);
+
+            // Build vectors for batch submission
+            std::vector<TensorTableEntry> entries;
+            std::vector<Request> messages;
+            std::vector<std::string> tensor_names;
+            entries.reserve(tracked_entries.size());
+            messages.reserve(tracked_entries.size());
+            tensor_names.reserve(tracked_entries.size());
+
+            for (auto& tracked : tracked_entries) {
+              tensor_names.push_back(tracked.entry.tensor_name);
+              entries.push_back(std::move(tracked.entry));
+              messages.push_back(std::move(tracked.message));
+            }
+
+            // Register as a group so they get processed together
+            auto hvd_group_id = process_set.group_table.RegisterGroup(std::move(tensor_names));
+            for (auto& message : messages) {
+              message.set_group_id(hvd_group_id);
+            }
+
+            // Add to tensor queue - they will be processed in the next cycle
+            Status status = process_set.tensor_queue.AddToTensorQueueMulti(entries, messages);
+            if (!status.ok()) {
+              LOG(ERROR) << "MG-WFBP: Failed to add group " << group_id
+                         << " to queue: " << status.reason();
+            }
+          });
+      LOG(INFO, horovod_global.global_controller->GetRank())
+          << "MG-WFBP GroupTracker initialized with callback";
+    }
+  }
 
   // Iterate until shutdown.
   try {

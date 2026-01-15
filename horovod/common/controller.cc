@@ -17,13 +17,16 @@
 
 #include "controller.h"
 
+#include <algorithm>
 #include <atomic>
+#include <cstdlib>
 #include <queue>
 #include <set>
 #include <unordered_set>
 
 #include "global_state.h"
 #include "logging.h"
+#include "mgwfbp_config.h"
 #include "operations.h"
 
 #if HAVE_CUDA
@@ -64,6 +67,18 @@ Controller::Controller(ResponseCache& response_cache, TensorQueue& tensor_queue,
 
 void Controller::Initialize() {
   response_cache_.clear();
+
+  // Initialize MG-WFBP configuration if environment variable is set
+  const char* mgwfbp_config_path = std::getenv("HOROVOD_MGWFBP_CONFIG");
+  if (mgwfbp_config_path != nullptr && std::strlen(mgwfbp_config_path) > 0) {
+    auto& mgwfbp_config = MGWFBPConfig::GetInstance();
+    if (mgwfbp_config.LoadConfig(mgwfbp_config_path)) {
+      LOG(INFO) << "MG-WFBP: Enabled with config from " << mgwfbp_config_path;
+    } else {
+      LOG(WARNING) << "MG-WFBP: Failed to load config from " << mgwfbp_config_path
+                   << ", using default fusion";
+    }
+  }
 
   // Initialize concrete implementations.
   DoInitialization();
@@ -324,6 +339,29 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
             ready_to_reduce.push_back(table_iter.first);
           }
         }
+      }
+
+      // MG-WFBP GROUP ORDERING LOGIC
+      // When MG-WFBP is enabled, sort ready_to_reduce by group_id so tensors
+      // from the same group are adjacent. This allows FuseResponses to fuse
+      // them together efficiently. We process ALL ready tensors to avoid deadlock.
+      auto& mgwfbp_config = MGWFBPConfig::GetInstance();
+      if (mgwfbp_config.IsEnabled() && !ready_to_reduce.empty()) {
+        // Sort by MG-WFBP group_id (tensors not in config get group_id -1)
+        std::stable_sort(ready_to_reduce.begin(), ready_to_reduce.end(),
+          [&mgwfbp_config, this](const std::string& a, const std::string& b) {
+            std::string norm_a = NormalizeTensorName(a);
+            std::string norm_b = NormalizeTensorName(b);
+            int group_a = mgwfbp_config.GetGroupId(norm_a);
+            int group_b = mgwfbp_config.GetGroupId(norm_b);
+            // Sort by group_id; -1 (non-MGWFBP) goes last
+            if (group_a < 0 && group_b >= 0) return false;
+            if (group_a >= 0 && group_b < 0) return true;
+            return group_a < group_b;
+          });
+
+        LOG(TRACE) << "MG-WFBP: Sorted " << ready_to_reduce.size()
+                   << " tensors by group_id for optimal fusion";
       }
 
       // Fuse tensors in groups before processing others.
@@ -949,13 +987,32 @@ void Controller::FuseResponses(std::deque<Response>& responses,
         }
 #endif // HAVE_CUDA || HAVE_ROCM
 
-        if (response.response_type() == new_response.response_type() &&
-            response.devices() == new_response.devices() &&
-            response.tensor_type() == new_response.tensor_type() &&
-            tensor_size + new_tensor_size <= TensorFusionThresholdBytes() &&
-            response.prescale_factor() == new_response.prescale_factor() &&
-            response.postscale_factor() == new_response.postscale_factor() &&
-            response.reduce_op() == new_response.reduce_op()) {
+        // Check basic compatibility first
+        bool basic_compat = response.response_type() == new_response.response_type() &&
+                           response.devices() == new_response.devices() &&
+                           response.tensor_type() == new_response.tensor_type() &&
+                           response.prescale_factor() == new_response.prescale_factor() &&
+                           response.postscale_factor() == new_response.postscale_factor() &&
+                           response.reduce_op() == new_response.reduce_op();
+
+        // Determine if fusion should happen
+        bool should_fuse = false;
+        if (basic_compat) {
+          auto& mgwfbp_config = MGWFBPConfig::GetInstance();
+          if (mgwfbp_config.IsEnabled()) {
+            // MG-WFBP MODE: Fuse only if tensors are in the same group
+            const std::string& current_tensor = response.tensor_names()[0];
+            const std::string& new_tensor = new_response.tensor_names()[0];
+            should_fuse = mgwfbp_config.SameGroup(current_tensor, new_tensor);
+            LOG(TRACE) << "MG-WFBP: " << current_tensor << " + " << new_tensor
+                       << " -> " << (should_fuse ? "FUSE" : "NO FUSE");
+          } else {
+            // DEFAULT MODE: Original Horovod threshold-based fusion
+            should_fuse = tensor_size + new_tensor_size <= TensorFusionThresholdBytes();
+          }
+        }
+
+        if (should_fuse) {
           // These tensors will fuse together well.
           tensor_size += new_tensor_size;
           response.add_tensor_name(std::move(new_response.tensor_names()[0]));
@@ -969,6 +1026,14 @@ void Controller::FuseResponses(std::deque<Response>& responses,
           // training may yield requests of various dtype in a mixed-up
           // sequence causing breakups in fusion. To counter this some look
           // ahead is allowed.
+
+          // MG-WFBP: Disable lookahead when MG-WFBP is enabled to maintain
+          // strict grouping order for optimal communication overlap.
+          auto& mgwfbp_config_lookahead = MGWFBPConfig::GetInstance();
+          if (mgwfbp_config_lookahead.IsEnabled()) {
+            // In MG-WFBP mode, don't look ahead - maintain strict order
+            break;
+          }
 
           if (new_response.response_type() ==
               Response::ResponseType::ALLGATHER) {
@@ -1136,6 +1201,142 @@ bool Controller::IncrementTensorCount(const Request& msg, int joined_size) {
     timeline_.NegotiateEnd(name);
   }
   return ready_to_reduce;
+}
+
+// MG-WFBP Helper Methods
+
+std::string Controller::NormalizeTensorName(const std::string& name) {
+  // Horovod adds "allreduce." prefix to tensor names
+  const std::string allreduce_prefix = "allreduce.";
+  if (name.compare(0, allreduce_prefix.size(), allreduce_prefix) == 0) {
+    return name.substr(allreduce_prefix.size());
+  }
+  return name;
+}
+
+bool Controller::IsMGWFBPGroupComplete(int group_id) const {
+  auto& config = MGWFBPConfig::GetInstance();
+  const MGWFBPGroup* group = config.GetGroup(group_id);
+  if (!group) {
+    return false;
+  }
+
+  auto it = mgwfbp_ready_tensors_.find(group_id);
+  if (it == mgwfbp_ready_tensors_.end()) {
+    return false;
+  }
+
+  return static_cast<int>(it->second.size()) == group->num_tensors;
+}
+
+std::vector<std::string> Controller::GetMGWFBPGroupTensorNames(int group_id) const {
+  auto& config = MGWFBPConfig::GetInstance();
+  const MGWFBPGroup* group = config.GetGroup(group_id);
+  std::vector<std::string> names;
+
+  if (!group) {
+    return names;
+  }
+
+  // Return tensor names with "allreduce." prefix (as they appear in the queue)
+  for (const auto& tensor_name : group->tensor_names) {
+    names.push_back("allreduce." + tensor_name);
+  }
+
+  return names;
+}
+
+void Controller::ClearMGWFBPGroup(int group_id) {
+  mgwfbp_ready_tensors_.erase(group_id);
+}
+
+bool Controller::ProcessMGWFBPGroups(std::deque<Request>& message_queue,
+                                      std::vector<std::string>& ready_to_reduce,
+                                      HorovodGlobalState& state,
+                                      ResponseList& response_list) {
+  auto& config = MGWFBPConfig::GetInstance();
+  if (!config.IsEnabled()) {
+    return false;  // MG-WFBP not enabled, use baseline logic
+  }
+
+  // First pass: scan all messages and track which MG-WFBP tensors are ready
+  // Also track non-MGWFBP tensors separately
+  std::deque<Request> non_mgwfbp_messages;
+  std::deque<Request> mgwfbp_messages;
+
+  for (auto& message : message_queue) {
+    if (message.request_type() == Request::JOIN ||
+        message.request_type() == Request::BARRIER) {
+      // These go through normal processing
+      non_mgwfbp_messages.push_back(std::move(message));
+      continue;
+    }
+
+    std::string normalized = NormalizeTensorName(message.tensor_name());
+    int group_id = config.GetGroupId(normalized);
+
+    if (group_id >= 0) {
+      // This tensor belongs to an MG-WFBP group
+      mgwfbp_ready_tensors_[group_id].insert(normalized);
+      mgwfbp_messages.push_back(std::move(message));
+    } else {
+      // Not in MG-WFBP config, process normally
+      non_mgwfbp_messages.push_back(std::move(message));
+    }
+  }
+
+  // Second pass: find complete groups and create responses
+  std::vector<int> complete_groups;
+  for (int group_id = 0; group_id < config.GetNumGroups(); group_id++) {
+    if (IsMGWFBPGroupComplete(group_id)) {
+      complete_groups.push_back(group_id);
+      LOG(INFO) << "MG-WFBP: Group " << group_id << " is complete, processing";
+    }
+  }
+
+  // If we have complete groups, add their tensors to ready_to_reduce
+  // and put incomplete group messages back in the queue for later
+  if (!complete_groups.empty()) {
+    // Add complete group tensor names to ready_to_reduce
+    for (int group_id : complete_groups) {
+      auto tensor_names = GetMGWFBPGroupTensorNames(group_id);
+      for (const auto& name : tensor_names) {
+        ready_to_reduce.push_back(name);
+      }
+      // Clear the tracking for this group (it's being processed)
+      ClearMGWFBPGroup(group_id);
+    }
+
+    // Put messages from incomplete groups back into the original queue
+    // (they'll be processed in a future cycle)
+    message_queue.clear();
+    for (auto& msg : mgwfbp_messages) {
+      std::string normalized = NormalizeTensorName(msg.tensor_name());
+      int group_id = config.GetGroupId(normalized);
+      // Check if this message's group was NOT processed
+      if (std::find(complete_groups.begin(), complete_groups.end(), group_id) == complete_groups.end()) {
+        // Group not processed, put back in queue
+        message_queue.push_back(std::move(msg));
+      }
+    }
+    // Also add non-MG-WFBP messages back
+    for (auto& msg : non_mgwfbp_messages) {
+      message_queue.push_back(std::move(msg));
+    }
+
+    return true;  // MG-WFBP processing was applied
+  }
+
+  // No complete groups - restore original messages and return false to use baseline
+  message_queue.clear();
+  for (auto& msg : mgwfbp_messages) {
+    message_queue.push_back(std::move(msg));
+  }
+  for (auto& msg : non_mgwfbp_messages) {
+    message_queue.push_back(std::move(msg));
+  }
+
+  return false;  // No complete groups, fall through to baseline
 }
 
 } // namespace common
