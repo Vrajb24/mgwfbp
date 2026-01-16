@@ -19,32 +19,54 @@
 #include <assert.h>
 
 #include "logging.h"
+#include "mgwfbp_group_tracker.h"
 
 namespace horovod {
 namespace common {
 
 // Add a TensorTableEntry as well as its message to the queue.
 Status TensorQueue::AddToTensorQueue(TensorTableEntry& e, Request& message) {
-  std::lock_guard<std::mutex> guard(mutex_);
-  if (tensor_table_.find(e.tensor_name) != tensor_table_.end()) {
-    return DUPLICATE_NAME_ERROR;
+  std::string tensor_name = e.tensor_name;  // Copy before move
+  {
+    std::lock_guard<std::mutex> guard(mutex_);
+    if (tensor_table_.find(e.tensor_name) != tensor_table_.end()) {
+      return DUPLICATE_NAME_ERROR;
+    }
+    tensor_table_.emplace(e.tensor_name, std::move(e));
+    message_queue_.push(std::move(message));
   }
-  tensor_table_.emplace(e.tensor_name, std::move(e));
-  message_queue_.push(std::move(message));
+  // Track tensor arrival for MG-WFBP group completion (after releasing lock)
+  GetGlobalGroupTracker().TrackTensorArrival(tensor_name);
   return Status::OK();
 }
 
 Status TensorQueue::AddToTensorQueueMulti(std::vector<TensorTableEntry>& entries,
                                           std::vector<Request>& messages) {
-  std::lock_guard<std::mutex> guard(mutex_);
-
-  for (std::size_t i = 0; i < entries.size(); ++i) {
-    if (tensor_table_.find(entries[i].tensor_name) != tensor_table_.end()) {
-      return DUPLICATE_NAME_ERROR;
-    }
-    tensor_table_.emplace(entries[i].tensor_name, std::move(entries[i]));
-    message_queue_.push(std::move(messages[i]));
+  // Copy tensor names before moving entries
+  std::vector<std::string> tensor_names;
+  tensor_names.reserve(entries.size());
+  for (const auto& entry : entries) {
+    tensor_names.push_back(entry.tensor_name);
   }
+
+  {
+    std::lock_guard<std::mutex> guard(mutex_);
+
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+      if (tensor_table_.find(entries[i].tensor_name) != tensor_table_.end()) {
+        return DUPLICATE_NAME_ERROR;
+      }
+      tensor_table_.emplace(entries[i].tensor_name, std::move(entries[i]));
+      message_queue_.push(std::move(messages[i]));
+    }
+  }
+
+  // Track tensor arrivals for MG-WFBP group completion (after releasing lock)
+  auto& tracker = GetGlobalGroupTracker();
+  for (const auto& name : tensor_names) {
+    tracker.TrackTensorArrival(name);
+  }
+
   return Status::OK();
 }
 

@@ -95,6 +95,18 @@ public:
     // Normalize tensor name (strip "allreduce." prefix if present)
     static std::string NormalizeName(const std::string& name);
 
+    // Wait for any group to become complete (with timeout in microseconds)
+    // Returns group_id of completed group, or -1 if timeout
+    int WaitForGroupComplete(int64_t timeout_us);
+
+    // Check if any group is complete (non-blocking)
+    // Returns group_id of a completed group, or -1 if none
+    int GetCompletedGroup();
+
+    // Track tensor arrival WITHOUT holding it (for non-blocking approach)
+    // Returns true if this tensor completes a group
+    bool TrackTensorArrival(const std::string& tensor_name);
+
 private:
     // Check if a group is complete and trigger callback if so
     void CheckGroupComplete(int group_id);
@@ -121,6 +133,12 @@ private:
     // Statistics
     mutable std::mutex stats_mutex_;
     Stats stats_;
+
+    // Condition variable for signaling group completion
+    std::condition_variable group_complete_cv_;
+
+    // Queue of completed group IDs (for WaitForGroupComplete)
+    std::queue<int> completed_groups_;
 };
 
 // Singleton accessor for global group tracker

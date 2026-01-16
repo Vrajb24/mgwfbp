@@ -194,5 +194,91 @@ MGWFBPGroupTracker::Stats MGWFBPGroupTracker::GetStats() const {
     return stats_;
 }
 
+bool MGWFBPGroupTracker::TrackTensorArrival(const std::string& tensor_name) {
+    // Fast path: check if tracking is enabled (atomic, no lock)
+    if (!enabled_.load(std::memory_order_relaxed)) {
+        return false;
+    }
+
+    // Get group ID - this handles normalization internally
+    int group_id = config_->GetGroupId(tensor_name);
+
+    if (group_id < 0) {
+        // Tensor not in MG-WFBP config - fast exit
+        return false;
+    }
+
+    // Only normalize once we know tensor is in config
+    std::string normalized = NormalizeName(tensor_name);
+
+    // Lock only for tensors that are actually tracked
+    std::unique_lock<std::mutex> lock(mutex_);
+
+    // Track this tensor arrival
+    auto& group_tensors = ready_tensors_[group_id];
+    group_tensors.insert(normalized);
+
+    const MGWFBPGroup* group_info = config_->GetGroup(group_id);
+    if (!group_info) {
+        return false;
+    }
+
+    int expected_count = group_info->num_tensors;
+    int ready_count = static_cast<int>(group_tensors.size());
+
+    // Check if group is complete
+    if (ready_count >= expected_count) {
+        LOG(DEBUG) << "MG-WFBP: Group " << group_id << " complete (" << ready_count << " tensors)";
+
+        // Add to completed groups queue and clear state
+        completed_groups_.push(group_id);
+        group_tensors.clear();
+
+        // Signal waiting thread (while holding lock to avoid race)
+        group_complete_cv_.notify_one();
+
+        return true;
+    }
+
+    return false;
+}
+
+int MGWFBPGroupTracker::WaitForGroupComplete(int64_t timeout_us) {
+    std::unique_lock<std::mutex> lock(mutex_);
+
+    // Check if already have completed groups
+    if (!completed_groups_.empty()) {
+        int group_id = completed_groups_.front();
+        completed_groups_.pop();
+        return group_id;
+    }
+
+    // Wait with timeout
+    auto timeout = std::chrono::microseconds(timeout_us);
+    if (group_complete_cv_.wait_for(lock, timeout, [this] {
+            return !completed_groups_.empty();
+        })) {
+        // Group completed
+        int group_id = completed_groups_.front();
+        completed_groups_.pop();
+        return group_id;
+    }
+
+    // Timeout - no group completed
+    return -1;
+}
+
+int MGWFBPGroupTracker::GetCompletedGroup() {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    if (completed_groups_.empty()) {
+        return -1;
+    }
+
+    int group_id = completed_groups_.front();
+    completed_groups_.pop();
+    return group_id;
+}
+
 } // namespace common
 } // namespace horovod

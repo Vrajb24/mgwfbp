@@ -296,6 +296,25 @@ bool MGWFBPConfig::SameGroup(const std::string& tensor1, const std::string& tens
     return (group1 >= 0 && group1 == group2);
 }
 
+bool MGWFBPConfig::HasTensor(const std::string& tensor_name) const {
+    if (!enabled_) return false;
+    return GetGroupId(tensor_name) >= 0;
+}
+
+int MGWFBPConfig::GetGroupSize(int group_id) const {
+    if (group_id >= 0 && static_cast<size_t>(group_id) < groups_.size()) {
+        return groups_[group_id].num_tensors;
+    }
+    return 0;
+}
+
+std::vector<std::string> MGWFBPConfig::GetGroupTensors(int group_id) const {
+    if (group_id >= 0 && static_cast<size_t>(group_id) < groups_.size()) {
+        return groups_[group_id].tensor_names;
+    }
+    return std::vector<std::string>();
+}
+
 std::string MGWFBPConfig::GetSummary() const {
     std::ostringstream oss;
     oss << "model=" << model_name_

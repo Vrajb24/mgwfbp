@@ -808,7 +808,21 @@ bool RunLoopOnce(HorovodGlobalState& state) {
                         std::chrono::microseconds(long(
                             state.parameter_manager.CycleTimeMs() * 1000.)) -
                         start_time;
-  if (sleep_duration > std::chrono::steady_clock::duration::zero()) {
+
+  // MG-WFBP optimization: wait on condition variable instead of fixed sleep
+  // This allows processing to start as soon as a group completes
+  auto& group_tracker = GetGlobalGroupTracker();
+  if (group_tracker.IsEnabled() && sleep_duration > std::chrono::steady_clock::duration::zero()) {
+    // Convert sleep duration to microseconds for WaitForGroupComplete
+    int64_t sleep_us = std::chrono::duration_cast<std::chrono::microseconds>(sleep_duration).count();
+    if (sleep_us > 0) {
+      int completed_group = group_tracker.WaitForGroupComplete(sleep_us);
+      if (completed_group >= 0) {
+        LOG(DEBUG) << "MG-WFBP: Group " << completed_group << " completed, waking up early";
+      }
+    }
+  } else if (sleep_duration > std::chrono::steady_clock::duration::zero()) {
+    // Normal path: fixed sleep
     std::this_thread::sleep_for(sleep_duration);
   }
   state.last_cycle_start = std::chrono::steady_clock::now();

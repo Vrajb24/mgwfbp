@@ -60,6 +60,15 @@ public:
     // Check if two tensors belong to the same group
     bool SameGroup(const std::string& tensor1, const std::string& tensor2) const;
 
+    // Check if a tensor exists in the config
+    bool HasTensor(const std::string& tensor_name) const;
+
+    // Get the number of tensors in a group
+    int GetGroupSize(int group_id) const;
+
+    // Get all tensor names for a group
+    std::vector<std::string> GetGroupTensors(int group_id) const;
+
     // Get configuration summary string for logging
     std::string GetSummary() const;
 
