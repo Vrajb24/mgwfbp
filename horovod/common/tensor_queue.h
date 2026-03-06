@@ -16,9 +16,11 @@
 #ifndef HOROVOD_TENSOR_QUEUE_H
 #define HOROVOD_TENSOR_QUEUE_H
 
+#include <chrono>
 #include <iostream>
 #include <mutex>
 #include <queue>
+#include <unordered_set>
 
 #include "common.h"
 
@@ -63,6 +65,46 @@ protected:
   // A mutex that needs to be used whenever operations on message queue are
   // done.
   mutable std::mutex mutex_;
+
+  // ── MG-WFBP Group Gating ──
+  // When MG-WFBP is enabled, request messages for grouped tensors are held
+  // here until ALL tensors in their group have arrived. Only then are all
+  // messages released into message_queue_ at once, ensuring the background
+  // thread sees complete groups and can fuse them in a single allreduce.
+  //
+  // Tensors not found in any MG-WFBP group bypass this gate entirely and
+  // go straight into message_queue_ (normal Horovod path).
+
+  // group_id -> held request messages awaiting group completion
+  std::unordered_map<int, std::vector<Request>> held_messages_;
+
+  // group_id -> normalized tensor names received so far for that group
+  std::unordered_map<int, std::unordered_set<std::string>> received_tensors_;
+
+  // group_id -> wall-clock time when the first tensor in the group arrived
+  // Used for timeout-based safety flush of incomplete groups.
+  std::unordered_map<int, std::chrono::steady_clock::time_point> held_timestamps_;
+
+private:
+  // Normalize tensor name by stripping "allreduce." prefix if present.
+  // Used to match queue names (e.g. "allreduce.fc.weight") against config
+  // names (e.g. "fc.weight").
+  static std::string NormalizeTensorName(const std::string& name);
+
+  // Release all held messages for a completed group into message_queue_.
+  // Caller MUST hold mutex_.
+  void ReleaseGroupMessages(int group_id);
+
+  // Flush all held messages for groups that have been waiting longer than
+  // the timeout. Caller MUST hold mutex_.
+  void FlushTimedOutGroups(int timeout_seconds);
+
+  // Flush ALL held messages unconditionally (used during shutdown).
+  // Caller MUST hold mutex_.
+  void FlushAllHeldMessages();
+
+  // Get the MG-WFBP timeout from environment or return default (10s).
+  static int GetMGWFBPTimeoutSeconds();
 };
 
 } // namespace common
