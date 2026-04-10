@@ -1,0 +1,58 @@
+{
+  "description": "Initial lookup from Phase A+C, np=8, mode=powerlaw",
+  "num_entries": 13,
+  "entries": [
+    {
+      "size_bytes": 1048,
+      "time_ms": 0.4704671052631574
+    },
+    {
+      "size_bytes": 262144,
+      "time_ms": 1.9038370370370372
+    },
+    {
+      "size_bytes": 1048576,
+      "time_ms": 4.656571205007825
+    },
+    {
+      "size_bytes": 2097152,
+      "time_ms": 8.961333333333334
+    },
+    {
+      "size_bytes": 2359296,
+      "time_ms": 10.104722222222222
+    },
+    {
+      "size_bytes": 4194304,
+      "time_ms": 15.860111111111113
+    },
+    {
+      "size_bytes": 9437184,
+      "time_ms": 35.83614814814815
+    },
+    {
+      "size_bytes": 16777216,
+      "time_ms": 55.82093000411987
+    },
+    {
+      "size_bytes": 33554432,
+      "time_ms": 114.49672132730484
+    },
+    {
+      "size_bytes": 67108864,
+      "time_ms": 228.02387923002243
+    },
+    {
+      "size_bytes": 134217728,
+      "time_ms": 441.62548184394836
+    },
+    {
+      "size_bytes": 268435456,
+      "time_ms": 918.3982782065868
+    },
+    {
+      "size_bytes": 536870912,
+      "time_ms": 1847.0744512975216
+    }
+  ]
+}
