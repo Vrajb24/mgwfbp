@@ -1,0 +1,53 @@
+{
+  "experiment": {
+    "version": "v7_scaling_3pass",
+    "scale": "normal",
+    "model": "resnet152",
+    "nodes": 1,
+    "np": 8,
+    "threads": 6,
+    "batch_size": 16,
+    "measure_batches": 10,
+    "compare_batches": 20,
+    "dp_objective": "overlap",
+    "lookup_mode": "fitted"
+  },
+  "lookup_refinement": {
+    "v1_entries": 13,
+    "v2_entries": 321,
+    "new_calibration_points": 308,
+    "groups_changed": true,
+    "v1_groups": 296,
+    "v2_groups": 288,
+    "v1_predicted_comm_ms": 7571.283724834879,
+    "v2_predicted_comm_ms": 7572.277697253164
+  },
+  "contention_check": {
+    "phase_a_backward_ms": 7497.812285714291,
+    "phase_b_backward_ms": 7570.174999999998,
+    "contention_overhead_ms": -72.36271428570763,
+    "contention_overhead_pct": -0.9558922255523504
+  },
+  "results": {
+    "pass1_baseline": {
+      "forward_ms": 4415.3607647058825,
+      "backward_ms": 7541.352235294117,
+      "step_ms": 516.5246470588236
+    },
+    "pass2_mgwfbp_v1": {
+      "forward_ms": 4381.282235294118,
+      "backward_ms": 7457.877117647059,
+      "step_ms": 812.7050588235295
+    },
+    "pass3_mgwfbp_v2": {
+      "forward_ms": 4269.352058823531,
+      "backward_ms": 7375.174411764707,
+      "step_ms": 913.3564117647059
+    },
+    "pass4_default": {
+      "forward_ms": 4259.020058823529,
+      "backward_ms": 7319.520470588235,
+      "step_ms": 799.2353529411765
+    }
+  }
+}
