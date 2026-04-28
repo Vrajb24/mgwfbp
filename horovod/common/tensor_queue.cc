@@ -22,6 +22,7 @@
 #include "logging.h"
 #include "mgwfbp_config.h"
 #include "mgwfbp_group_tracker.h"
+#include "profile.h"
 
 namespace horovod {
 namespace common {
@@ -177,6 +178,7 @@ Status TensorQueue::AddToTensorQueue(TensorTableEntry& e, Request& message) {
       // Tensor is not part of any MG-WFBP group (or MG-WFBP is disabled).
       // Push the message immediately — standard Horovod behavior.
       message_queue_.push(std::move(message));
+      HVP_EVENT_ENQUEUED(tensor_name, static_cast<int>(message_queue_.size()));
     }
   }
 
@@ -240,6 +242,8 @@ Status TensorQueue::AddToTensorQueueMulti(std::vector<TensorTableEntry>& entries
       } else {
         // ── NORMAL PATH ──
         message_queue_.push(std::move(messages[i]));
+        HVP_EVENT_ENQUEUED(tensor_names[i],
+                           static_cast<int>(message_queue_.size()));
       }
     }
 

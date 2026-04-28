@@ -28,6 +28,7 @@
 #include "logging.h"
 #include "mgwfbp_config.h"
 #include "operations.h"
+#include "profile.h"
 
 #if HAVE_CUDA
 #include "ops/cuda/cuda_kernels.h"
@@ -107,15 +108,18 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
   std::deque<Request> message_queue_tmp;
   tensor_queue_.PopMessagesFromQueue(message_queue_tmp);
   for (auto& message : message_queue_tmp) {
+    ProfileCacheState pcs = ProfileCacheState::NA;
     if (message.request_type() == Request::JOIN) {
       process_set.joined = true;
       cache_coordinator.set_uncached_in_queue(true);
+      HVP_EVENT_POPPED(message.tensor_name(), pcs);
       continue;
     }
 
     // Never cache a barrier request, when all ranks return ready for this message, barrier will be released.
     if(message.request_type() == Request::BARRIER) {
       cache_coordinator.set_uncached_in_queue(true);
+      HVP_EVENT_POPPED(message.tensor_name(), pcs);
       continue;
     }
 
@@ -128,11 +132,15 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
 
         // Record initial time cached tensor is encountered in queue.
         stall_inspector_.RecordCachedTensorStart(message.tensor_name());
+        pcs = ProfileCacheState::HIT;
 
       } else {
         if (cache_ == ResponseCache::CacheState::INVALID) {
           uint32_t cache_bit = response_cache_.peek_cache_bit(message);
           cache_coordinator.record_invalid_bit(cache_bit);
+          pcs = ProfileCacheState::INVALID;
+        } else {
+          pcs = ProfileCacheState::MISS;
         }
         cache_coordinator.set_uncached_in_queue(true);
 
@@ -140,6 +148,7 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
         stall_inspector_.RemoveCachedTensor(message.tensor_name());
       }
     }
+    HVP_EVENT_POPPED(message.tensor_name(), pcs);
   }
 
   if (process_set.joined && response_cache_.capacity() > 0) {
@@ -171,7 +180,10 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
     // determine if any worker has uncached messages in queue or requests
     // a shutdown. This function removes any invalid cache entries, if they
     // exist.
-    CoordinateCacheAndState(cache_coordinator);
+    {
+      HVP_SCOPED_STAGE(CACHE_COORD);
+      CoordinateCacheAndState(cache_coordinator);
+    }
     // Remove uncommon cached tensors from queue and replace to state
     // queue for next cycle. Skip adding common cached tensors to
     // queue as they are handled separately.
@@ -298,7 +310,10 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
 
       // Receive ready tensors from other ranks
       std::vector<RequestList> ready_list;
-      RecvReadyTensors(ready_to_reduce, ready_list);
+      {
+        HVP_SCOPED_STAGE(GATHER);
+        RecvReadyTensors(ready_to_reduce, ready_list);
+      }
 
       // Process messages.
       for (int i = 1; i < size_; ++i) {
@@ -421,49 +436,55 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
       // to rank zero. We can now do reductions and gathers; rank zero will
       // choose which ones and in what order, and will notify the other ranks
       // before doing each reduction.
-      std::deque<Response> responses;
+      {
+        HVP_SCOPED_STAGE(BUILD_RESPONSES);
+        std::deque<Response> responses;
 
-      if (response_cache_.capacity() > 0) {
-        // Prepopulate response list with cached responses. Populate so that
-        // least recently used responses get priority. Since only the
-        // coordinator rank calls this code, use peek instead of get here to
-        // preserve cache order across workers.
-        // No need to do this when all ranks did Join.
-        if (process_set.joined_size < size_) {
-          for (auto bit : cache_coordinator.cache_hits()) {
-            responses.push_back(response_cache_.peek_response(bit));
+        if (response_cache_.capacity() > 0) {
+          // Prepopulate response list with cached responses. Populate so that
+          // least recently used responses get priority. Since only the
+          // coordinator rank calls this code, use peek instead of get here to
+          // preserve cache order across workers.
+          // No need to do this when all ranks did Join.
+          if (process_set.joined_size < size_) {
+            for (auto bit : cache_coordinator.cache_hits()) {
+              responses.push_back(response_cache_.peek_response(bit));
+            }
           }
         }
-      }
 
-      for (auto& tensor_name : ready_to_reduce) {
-        // Skip tensors in group that were handled earlier.
-        if (state.disable_group_fusion &&
-            !group_table_.empty() &&
-            group_table_.GetGroupIDFromTensorName(tensor_name) != NULL_GROUP_ID) {
-          continue;
+        for (auto& tensor_name : ready_to_reduce) {
+          // Skip tensors in group that were handled earlier.
+          if (state.disable_group_fusion &&
+              !group_table_.empty() &&
+              group_table_.GetGroupIDFromTensorName(tensor_name) != NULL_GROUP_ID) {
+            continue;
+          }
+
+          Response response =
+              ConstructResponse(tensor_name, process_set.joined_size);
+          responses.push_back(std::move(response));
         }
-
-        Response response =
-            ConstructResponse(tensor_name, process_set.joined_size);
-        responses.push_back(std::move(response));
+        if (process_set.joined_size == size_) {
+          // All ranks did Join(). Send the response, reset joined_size and
+          // last_joined_rank.
+          Response join_response;
+          join_response.set_response_type(Response::JOIN);
+          join_response.add_tensor_name(JOIN_TENSOR_NAME);
+          join_response.set_last_joined_rank(process_set.last_joined_rank);
+          responses.push_back(std::move(join_response));
+          process_set.joined_size = 0;
+          process_set.last_joined_rank = -1;
+        }
+        FuseResponses(responses, state, response_list);
+        response_list.set_shutdown(should_shut_down);
       }
-      if (process_set.joined_size == size_) {
-        // All ranks did Join(). Send the response, reset joined_size and
-        // last_joined_rank.
-        Response join_response;
-        join_response.set_response_type(Response::JOIN);
-        join_response.add_tensor_name(JOIN_TENSOR_NAME);
-        join_response.set_last_joined_rank(process_set.last_joined_rank);
-        responses.push_back(std::move(join_response));
-        process_set.joined_size = 0;
-        process_set.last_joined_rank = -1;
-      }
-      FuseResponses(responses, state, response_list);
-      response_list.set_shutdown(should_shut_down);
 
       // Broadcast final results to other ranks.
-      SendFinalTensors(response_list);
+      {
+        HVP_SCOPED_STAGE(BCAST);
+        SendFinalTensors(response_list);
+      }
 
     } else {
       RequestList message_list;
@@ -474,10 +495,16 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
       }
 
       // Send ready tensors to rank zero
-      SendReadyTensors(message_list);
+      {
+        HVP_SCOPED_STAGE(GATHER);
+        SendReadyTensors(message_list);
+      }
 
       // Receive final tensors to be processed from rank zero
-      RecvFinalTensors(response_list);
+      {
+        HVP_SCOPED_STAGE(BCAST);
+        RecvFinalTensors(response_list);
+      }
     }
   }
 
@@ -1195,6 +1222,8 @@ bool Controller::IncrementTensorCount(const Request& msg, int joined_size) {
 
   std::vector<Request>& messages = table_iter->second;
   int count = (int)messages.size();
+
+  HVP_EVENT_VOTE(name, msg.request_rank(), count);
 
   bool ready_to_reduce = count == (size_ - joined_size);
   if (ready_to_reduce) {

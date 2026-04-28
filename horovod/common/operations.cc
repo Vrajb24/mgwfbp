@@ -39,6 +39,7 @@
 #include "message.h"
 #include "mgwfbp_group_tracker.h"
 #include "nvtx_op_range.h"
+#include "profile.h"
 #include "ops/operation_manager.h"
 #include "parameter_manager.h"
 #include "timeline.h"
@@ -507,6 +508,12 @@ void BackgroundThreadLoop(HorovodGlobalState& state) {
   }
   state.timeline_controller.SetTimelineEnabled(should_enable_timeline);
 
+  // Initialize HorovodProfile (per-rank custom profiler). No-op when
+  // HOROVOD_PROFILE env var is unset.
+  HorovodProfile::Get().Initialize(
+      state.global_controller->GetRank(),
+      state.global_controller->GetSize());
+
   SetBoolFromEnv(HOROVOD_ELASTIC, state.elastic_enabled, true);
 
   ParseStallInspectorFromEnv(
@@ -812,20 +819,27 @@ bool RunLoopOnce(HorovodGlobalState& state) {
   // MG-WFBP optimization: wait on condition variable instead of fixed sleep
   // This allows processing to start as soon as a group completes
   auto& group_tracker = GetGlobalGroupTracker();
-  if (group_tracker.IsEnabled() && sleep_duration > std::chrono::steady_clock::duration::zero()) {
-    // Convert sleep duration to microseconds for WaitForGroupComplete
-    int64_t sleep_us = std::chrono::duration_cast<std::chrono::microseconds>(sleep_duration).count();
-    if (sleep_us > 0) {
-      int completed_group = group_tracker.WaitForGroupComplete(sleep_us);
-      if (completed_group >= 0) {
-        LOG(DEBUG) << "MG-WFBP: Group " << completed_group << " completed, waking up early";
+  bool woken_early = false;
+  {
+    HVP_SCOPED_STAGE(SLEEP);
+    if (group_tracker.IsEnabled() && sleep_duration > std::chrono::steady_clock::duration::zero()) {
+      // Convert sleep duration to microseconds for WaitForGroupComplete
+      int64_t sleep_us = std::chrono::duration_cast<std::chrono::microseconds>(sleep_duration).count();
+      if (sleep_us > 0) {
+        int completed_group = group_tracker.WaitForGroupComplete(sleep_us);
+        if (completed_group >= 0) {
+          LOG(DEBUG) << "MG-WFBP: Group " << completed_group << " completed, waking up early";
+          woken_early = true;
+        }
       }
+    } else if (sleep_duration > std::chrono::steady_clock::duration::zero()) {
+      // Normal path: fixed sleep
+      std::this_thread::sleep_for(sleep_duration);
     }
-  } else if (sleep_duration > std::chrono::steady_clock::duration::zero()) {
-    // Normal path: fixed sleep
-    std::this_thread::sleep_for(sleep_duration);
   }
   state.last_cycle_start = std::chrono::steady_clock::now();
+  static int hvp_cycle_id = 0;
+  HVP_EVENT_CYCLE_MARK(++hvp_cycle_id, woken_early);
 
   if (state.mark_cycles_in_timeline) {
     // Mark start of the new cycle.
@@ -896,7 +910,10 @@ bool RunLoopOnce(HorovodGlobalState& state) {
             << "Performing " << response.tensor_names_string();
         LOG(TRACE, global_rank)
             << "Processing " << response.tensor_names().size() << " tensors";
-        PerformOperation(response, process_set);
+        {
+          HVP_SCOPED_STAGE(COLLECTIVE_DISPATCH);
+          PerformOperation(response, process_set);
+        }
         LOG(TRACE, global_rank)
             << "Finished performing " << response.tensor_names_string();
       }
@@ -1127,6 +1144,7 @@ int horovod_comm_process_set(MPI_Comm comm) {
 void horovod_shutdown() {
   if (horovod_global.background_thread.joinable()) {
     horovod_global.timeline.Shutdown();
+    HorovodProfile::Get().Shutdown();
     horovod_global.shut_down = true;
     horovod_global.background_thread.join();
 
