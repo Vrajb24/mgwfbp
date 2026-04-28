@@ -27,6 +27,7 @@
 #include "global_state.h"
 #include "logging.h"
 #include "mgwfbp_config.h"
+#include "mgwfbp_static_schedule.h"
 #include "operations.h"
 #include "profile.h"
 
@@ -107,6 +108,15 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
   // message queue used only in this cycle
   std::deque<Request> message_queue_tmp;
   tensor_queue_.PopMessagesFromQueue(message_queue_tmp);
+
+  // MG-WFBP static-schedule fast path: skip CoordinateCacheAndState +
+  // negotiation entirely, replay the recorded ResponseList for this cycle.
+  // No fallback — see mgwfbp_static_schedule.h.
+  auto& mgwfbp_sched = MGWFBPStaticSchedule::GetInstance();
+  if (mgwfbp_sched.IsArmed()) {
+    return mgwfbp_sched.Synthesize(message_queue_tmp);
+  }
+
   for (auto& message : message_queue_tmp) {
     ProfileCacheState pcs = ProfileCacheState::NA;
     if (message.request_type() == Request::JOIN) {
@@ -534,6 +544,13 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
 
   // Reassign cache bits based on current cache order.
   response_cache_.update_cache_bits();
+
+  // MG-WFBP static-schedule warmup recording. Snapshot this cycle's
+  // ResponseList so the armed path can replay it locally on every rank.
+  if (mgwfbp_sched.IsWarmupActive()) {
+    mgwfbp_sched.RecordCycle(response_list.responses());
+    mgwfbp_sched.EndWarmupCycle();
+  }
 
   return response_list;
 }
