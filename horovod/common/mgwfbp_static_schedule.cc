@@ -2,8 +2,10 @@
 
 #include "mgwfbp_static_schedule.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 
 #include "logging.h"
 
@@ -42,10 +44,27 @@ MGWFBPStaticSchedule& MGWFBPStaticSchedule::GetInstance() {
   return instance;
 }
 
-void MGWFBPStaticSchedule::RecordCycle(const std::vector<Response>& responses) {
-  if (responses.empty()) return;
+std::string MGWFBPStaticSchedule::ComputeKey(const std::deque<Request>& popped) {
+  std::vector<std::string> names;
+  names.reserve(popped.size());
+  for (const auto& r : popped) {
+    names.push_back(r.tensor_name());
+  }
+  std::sort(names.begin(), names.end());
+  std::string key;
+  for (const auto& n : names) {
+    key += n;
+    key.push_back('|');
+  }
+  return key;
+}
+
+void MGWFBPStaticSchedule::RecordCycle(const std::deque<Request>& popped,
+                                       const std::vector<Response>& responses) {
+  if (popped.empty() || responses.empty()) return;
+  std::string key = ComputeKey(popped);
   std::lock_guard<std::mutex> lock(mutex_);
-  schedule_.emplace_back(responses);
+  schedule_[key] = responses;
 }
 
 void MGWFBPStaticSchedule::EndWarmupCycle() {
@@ -55,8 +74,8 @@ void MGWFBPStaticSchedule::EndWarmupCycle() {
   if (warmup_cycles_seen_ >= warmup_target_) {
     armed_.store(true, std::memory_order_release);
     LOG(INFO) << "MG-WFBP static schedule: ARMED after "
-              << warmup_cycles_seen_ << " cycles, "
-              << schedule_.size() << " non-empty cycles recorded";
+              << warmup_cycles_seen_ << " non-empty cycles, "
+              << schedule_.size() << " unique popped-name sets recorded";
   }
 }
 
@@ -64,12 +83,15 @@ ResponseList MGWFBPStaticSchedule::Synthesize(const std::deque<Request>& popped)
   ResponseList rl;
   if (popped.empty()) return rl;
 
+  std::string key = ComputeKey(popped);
   std::lock_guard<std::mutex> lock(mutex_);
-  if (schedule_.empty()) return rl;
-
-  const auto& cycle = schedule_[cursor_ % schedule_.size()];
-  ++cursor_;
-  for (const auto& r : cycle) {
+  auto it = schedule_.find(key);
+  if (it == schedule_.end()) {
+    LOG(WARNING) << "MG-WFBP static schedule: no recorded responses for "
+                 << popped.size() << " popped tensors; returning empty";
+    return rl;
+  }
+  for (const auto& r : it->second) {
     rl.add_response(r);
   }
   return rl;

@@ -546,9 +546,12 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
   response_cache_.update_cache_bits();
 
   // MG-WFBP static-schedule warmup recording. Snapshot this cycle's
-  // ResponseList so the armed path can replay it locally on every rank.
-  if (mgwfbp_sched.IsWarmupActive()) {
-    mgwfbp_sched.RecordCycle(response_list.responses());
+  // (popped-name-set -> ResponseList) so the armed path can replay it
+  // locally on every rank. Only count cycles that actually produced
+  // responses — otherwise the background thread's idle pre-training
+  // cycles burn the warmup window.
+  if (mgwfbp_sched.IsWarmupActive() && !response_list.responses().empty()) {
+    mgwfbp_sched.RecordCycle(message_queue_tmp, response_list.responses());
     mgwfbp_sched.EndWarmupCycle();
   }
 
