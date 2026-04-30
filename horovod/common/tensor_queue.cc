@@ -472,5 +472,19 @@ void TensorQueue::RemoveJoinTensor() {
   tensor_table_.erase(iter);
 }
 
+bool TensorQueue::IsCompletelyIdle() const {
+  std::lock_guard<std::mutex> guard(mutex_);
+  return tensor_table_.empty() && message_queue_.empty() &&
+         held_messages_.empty();
+}
+
+void TensorQueue::GetIdleSnapshot(int& table_n, int& queue_n, int& held_n) const {
+  std::lock_guard<std::mutex> guard(mutex_);
+  table_n = static_cast<int>(tensor_table_.size());
+  queue_n = static_cast<int>(message_queue_.size());
+  held_n = 0;
+  for (const auto& kv : held_messages_) held_n += static_cast<int>(kv.second.size());
+}
+
 } // namespace common
 } // namespace horovod

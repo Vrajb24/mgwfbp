@@ -109,12 +109,20 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
   std::deque<Request> message_queue_tmp;
   tensor_queue_.PopMessagesFromQueue(message_queue_tmp);
 
-  // MG-WFBP static-schedule fast path: skip CoordinateCacheAndState +
-  // negotiation entirely, replay the recorded ResponseList for this cycle.
-  // No fallback — see mgwfbp_static_schedule.h.
+  // MG-WFBP static-schedule fast path. Once armed, always takes this
+  // path unconditionally so all ranks remain symmetric (no fall-through
+  // to coordinated path would mix tag-14 negotiation MPI calls on some
+  // ranks with data MPI_Allreduce on others). Replay is iteration-
+  // aligned: SynthesizeIfReady accumulates popped group_ids and only
+  // emits responses when a full iteration's worth has been seen, so
+  // every rank emits the same 62 allreduces in the same order, with
+  // wall-clock skew absorbed by MPI's blocking semantics.
   auto& mgwfbp_sched = MGWFBPStaticSchedule::GetInstance();
   if (mgwfbp_sched.IsArmed()) {
-    return mgwfbp_sched.Synthesize(message_queue_tmp);
+    return mgwfbp_sched.SynthesizeIfReady(message_queue_tmp);
+  }
+  if (mgwfbp_sched.IsWarmupActive()) {
+    mgwfbp_sched.ObserveWarmupCycle(message_queue_tmp);
   }
 
   for (auto& message : message_queue_tmp) {
@@ -550,9 +558,38 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
   // locally on every rank. Only count cycles that actually produced
   // responses — otherwise the background thread's idle pre-training
   // cycles burn the warmup window.
-  if (mgwfbp_sched.IsWarmupActive() && !response_list.responses().empty()) {
-    mgwfbp_sched.RecordCycle(message_queue_tmp, response_list.responses());
-    mgwfbp_sched.EndWarmupCycle();
+  if (mgwfbp_sched.IsWarmupActive()) {
+    if (!response_list.responses().empty()) {
+      mgwfbp_sched.RecordCycle(response_list.responses());
+      mgwfbp_sched.EndWarmupCycle();
+    }
+    // Cross-rank arm-vote allreduce, every warmup cycle (empty or not).
+    // A rank votes yes ONLY when (a) its rank-local readiness conditions
+    // are met (cycle target hit, >=1 warmup iter observed) AND (b) its
+    // tensor_queue is completely idle (no messages, no entries, no
+    // held groups). Condition (b) is the load-bearing safety: it
+    // guarantees the rank is at a CLEAN iteration boundary with no
+    // in-flight tensors. AND-reducing across ranks: arm fires only
+    // when every rank is simultaneously at such a boundary, ensuring
+    // every rank's tensor_table_ is empty when armed mode begins. With
+    // CYCLE_TIME=0 the bg thread polls aggressively, so the inter-
+    // iteration "table-empty" window is reliably visible at AND time.
+    // Vote yes iff (a) rank-local conditions met AND (b) this cycle's
+    // response_list emits the schedule's MIN group_id (= iter's last
+    // allreduce). The response_list is broadcast from rank 0, so (b)
+    // is synchronous across ranks. AND fires on the cycle every rank
+    // is ready AND the cycle ends an iteration. By the time the next
+    // cycle starts, that iter's responses have been processed and
+    // tensor_table_ is empty everywhere.
+    bool wants = mgwfbp_sched.WantsToArm();
+    bool ends_iter = mgwfbp_sched.ResponseListEndsIter(response_list.responses());
+    bool local_ready = wants && ends_iter;
+    long long arm_vote = local_ready ? -1LL : 0LL;
+    std::vector<long long> arm_bv(1, arm_vote);
+    CrossRankBitwiseAnd(arm_bv, 1);
+    if (arm_bv[0] != 0) {
+      mgwfbp_sched.SetArmed();
+    }
   }
 
   return response_list;

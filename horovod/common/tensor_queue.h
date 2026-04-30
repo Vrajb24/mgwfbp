@@ -55,6 +55,15 @@ public:
 
   void RemoveJoinTensor();
 
+  // Returns true iff every internal buffer is empty: tensor_table_,
+  // message_queue_, and the MG-WFBP gate's held_messages_. Used by the
+  // static-schedule bypass to detect a clean iteration boundary across
+  // ranks before arming.
+  bool IsCompletelyIdle() const;
+
+  // Diagnostic snapshot of internal buffer sizes (for troubleshooting).
+  void GetIdleSnapshot(int& table_n, int& queue_n, int& held_n) const;
+
 protected:
   // Tensors waiting to be allreduced or allgathered.
   std::unordered_map<std::string, TensorTableEntry> tensor_table_;

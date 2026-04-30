@@ -5,9 +5,10 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
-#include <vector>
+#include <map>
 
 #include "logging.h"
+#include "mgwfbp_config.h"
 
 namespace horovod {
 namespace common {
@@ -28,6 +29,13 @@ bool ReadEnabledFromEnv() {
          std::strcmp(val, "TRUE") == 0;
 }
 
+// Look up a Response's group_id via the first tensor name. Returns -1 if
+// the response is empty or the lookup fails (broadcast, ungrouped, etc.).
+int GroupIdForResponse(const Response& r) {
+  if (r.tensor_names().empty()) return -1;
+  return MGWFBPConfig::GetInstance().GetGroupId(r.tensor_names()[0]);
+}
+
 } // namespace
 
 MGWFBPStaticSchedule::MGWFBPStaticSchedule() {
@@ -44,56 +52,129 @@ MGWFBPStaticSchedule& MGWFBPStaticSchedule::GetInstance() {
   return instance;
 }
 
-std::string MGWFBPStaticSchedule::ComputeKey(const std::deque<Request>& popped) {
-  std::vector<std::string> names;
-  names.reserve(popped.size());
-  for (const auto& r : popped) {
-    names.push_back(r.tensor_name());
+void MGWFBPStaticSchedule::RecordCycle(const std::vector<Response>& responses) {
+  if (responses.empty()) return;
+  std::lock_guard<std::mutex> lock(mutex_);
+  for (const auto& r : responses) {
+    int gid = GroupIdForResponse(r);
+    if (gid < 0) continue;
+    schedule_[gid] = r;
   }
-  std::sort(names.begin(), names.end());
-  std::string key;
-  for (const auto& n : names) {
-    key += n;
-    key.push_back('|');
-  }
-  return key;
 }
 
-void MGWFBPStaticSchedule::RecordCycle(const std::deque<Request>& popped,
-                                       const std::vector<Response>& responses) {
-  if (popped.empty() || responses.empty()) return;
-  std::string key = ComputeKey(popped);
+void MGWFBPStaticSchedule::ObserveWarmupCycle(const std::deque<Request>& popped) {
+  if (popped.empty()) return;
+  auto& cfg = MGWFBPConfig::GetInstance();
   std::lock_guard<std::mutex> lock(mutex_);
-  schedule_[key] = responses;
+  just_completed_iter_ = false;
+  for (const auto& req : popped) {
+    int g = cfg.GetGroupId(req.tensor_name());
+    if (g < 0) continue;
+    warmup_seen_.insert(g);
+  }
+  // When we've seen every group defined in the MG-WFBP config, that's a
+  // clean iteration boundary in this rank's local view. Use the config's
+  // fixed num_groups (62 for ResNet-50) — NOT schedule_.size(), which
+  // grows during warmup and would give spurious early boundaries when
+  // warmup_seen catches up to a not-yet-fully-populated schedule.
+  int target_groups = cfg.GetNumGroups();
+  if (target_groups > 0 &&
+      static_cast<int>(warmup_seen_.size()) >= target_groups) {
+    ++warmup_complete_iters_;
+    warmup_seen_.clear();
+    just_completed_iter_ = true;
+  }
 }
 
 void MGWFBPStaticSchedule::EndWarmupCycle() {
   std::lock_guard<std::mutex> lock(mutex_);
   if (armed_.load(std::memory_order_acquire)) return;
   ++warmup_cycles_seen_;
-  if (warmup_cycles_seen_ >= warmup_target_) {
-    armed_.store(true, std::memory_order_release);
-    LOG(INFO) << "MG-WFBP static schedule: ARMED after "
-              << warmup_cycles_seen_ << " non-empty cycles, "
-              << schedule_.size() << " unique popped-name sets recorded";
+  // Set rank-local readiness when (a) cycle target hit, AND (b) at
+  // least one full warmup iteration observed. The just_completed_iter_
+  // requirement is dropped: arming happens after a cross-rank AND, so
+  // the actual arm point is when the SLOWEST rank votes yes — which
+  // synchronises all ranks at one global cycle, regardless of which
+  // local cycle each rank's iteration boundary fell on.
+  if (!wants_to_arm_ && warmup_cycles_seen_ >= warmup_target_ &&
+      warmup_complete_iters_ >= 1) {
+    wants_to_arm_ = true;
   }
 }
 
-ResponseList MGWFBPStaticSchedule::Synthesize(const std::deque<Request>& popped) {
-  ResponseList rl;
-  if (popped.empty()) return rl;
-
-  std::string key = ComputeKey(popped);
+bool MGWFBPStaticSchedule::WantsToArm() const {
   std::lock_guard<std::mutex> lock(mutex_);
-  auto it = schedule_.find(key);
-  if (it == schedule_.end()) {
-    LOG(WARNING) << "MG-WFBP static schedule: no recorded responses for "
-                 << popped.size() << " popped tensors; returning empty";
+  return wants_to_arm_;
+}
+
+bool MGWFBPStaticSchedule::ResponseListEndsIter(
+    const std::vector<Response>& responses) const {
+  if (responses.empty()) return false;
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (schedule_.empty()) return false;
+  // Find the schedule's MAX group_id — that group contains the
+  // earliest-forward-layer params (e.g. layer1.*), whose gradients
+  // arrive LAST in backward. So its allreduce is the iteration's
+  // final collective. Group_id 0 is the *opposite* — fc.weight/fc.bias,
+  // which fire FIRST in backward.
+  int max_gid = -1;
+  for (const auto& kv : schedule_) {
+    if (kv.first > max_gid) max_gid = kv.first;
+  }
+  // Check whether this cycle's response_list emits a response for
+  // exactly that group_id — meaning iter boundary just fired.
+  for (const auto& r : responses) {
+    if (r.tensor_names().empty()) continue;
+    int gid = MGWFBPConfig::GetInstance().GetGroupId(r.tensor_names()[0]);
+    if (gid == max_gid) return true;
+  }
+  return false;
+}
+
+void MGWFBPStaticSchedule::SetArmed() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (armed_.load(std::memory_order_acquire)) return;
+  armed_.store(true, std::memory_order_release);
+  armed_seen_.clear();
+  LOG(INFO) << "MG-WFBP static schedule: ARMED (cross-rank sync) after "
+            << warmup_cycles_seen_ << " cycles, "
+            << warmup_complete_iters_ << " warmup iterations observed, "
+            << schedule_.size() << " groups in schedule";
+}
+
+ResponseList MGWFBPStaticSchedule::SynthesizeIfReady(
+    const std::deque<Request>& popped) {
+  ResponseList rl;
+  auto& cfg = MGWFBPConfig::GetInstance();
+
+  std::lock_guard<std::mutex> lock(mutex_);
+  // Add this cycle's group_ids to the armed seen set.
+  int unmapped = 0;
+  for (const auto& req : popped) {
+    int g = cfg.GetGroupId(req.tensor_name());
+    if (g < 0) {
+      ++unmapped;
+      continue;
+    }
+    armed_seen_.insert(g);
+  }
+  if (unmapped > 0) {
+    LOG(WARNING) << "MG-WFBP static schedule: " << unmapped
+                 << " popped tensors have no group_id; dropped";
+  }
+
+  // Wait until we've seen every group in the schedule. Then emit all
+  // recorded responses in ascending group_id order (using std::map's
+  // sorted iteration) and clear the seen set for the next iteration.
+  if (armed_seen_.size() < schedule_.size()) {
     return rl;
   }
-  for (const auto& r : it->second) {
-    rl.add_response(r);
+
+  std::map<int, Response> sorted(schedule_.begin(), schedule_.end());
+  for (auto& kv : sorted) {
+    rl.add_response(kv.second);
   }
+  armed_seen_.clear();
   return rl;
 }
 
