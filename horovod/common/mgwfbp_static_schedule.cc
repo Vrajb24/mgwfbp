@@ -145,10 +145,32 @@ void MGWFBPStaticSchedule::SetArmed() {
 ResponseList MGWFBPStaticSchedule::SynthesizeIfReady(
     const std::deque<Request>& popped) {
   ResponseList rl;
+  if (popped.empty()) return rl;
+
   auto& cfg = MGWFBPConfig::GetInstance();
 
+  // Per-group emission in queue-pop order. The MG-WFBP queue gate
+  // releases groups atomically as their last tensor arrives, in the
+  // order groups complete locally. Backward computation is rank-
+  // deterministic, so completion order is the SAME on every rank —
+  // even though the per-cycle subset that any one rank pops varies
+  // due to polling vs. release races.
+  //
+  // Within a cycle's popped queue, group_ids appear in the order
+  // their first tensor was inserted (= completion order). Across
+  // cycles, the same completion order continues. Iterating over
+  // `popped` and emitting one response per first-seen group_id in
+  // order produces the SAME total program-order sequence of
+  // MPI_Allreduces on every rank: rank A might emit [61, 60] in one
+  // cycle while rank B emits [61] then [60] in two cycles, but both
+  // ranks' MPI calls match in program order on the shared
+  // communicator. MPI absorbs the wall-clock skew.
+  //
+  // This restores MG-WFBP's compute/communication overlap: groups
+  // start their allreduces as soon as their last tensor lands,
+  // overlapping with the backward computation of later layers.
   std::lock_guard<std::mutex> lock(mutex_);
-  // Add this cycle's group_ids to the armed seen set.
+  std::unordered_set<int> seen_this_cycle;
   int unmapped = 0;
   for (const auto& req : popped) {
     int g = cfg.GetGroupId(req.tensor_name());
@@ -156,25 +178,19 @@ ResponseList MGWFBPStaticSchedule::SynthesizeIfReady(
       ++unmapped;
       continue;
     }
-    armed_seen_.insert(g);
+    if (!seen_this_cycle.insert(g).second) continue;  // already emitted this cycle
+    auto it = schedule_.find(g);
+    if (it == schedule_.end()) {
+      LOG(WARNING) << "MG-WFBP static schedule: group " << g
+                   << " has no recorded response; skipped";
+      continue;
+    }
+    rl.add_response(it->second);
   }
   if (unmapped > 0) {
     LOG(WARNING) << "MG-WFBP static schedule: " << unmapped
                  << " popped tensors have no group_id; dropped";
   }
-
-  // Wait until we've seen every group in the schedule. Then emit all
-  // recorded responses in ascending group_id order (using std::map's
-  // sorted iteration) and clear the seen set for the next iteration.
-  if (armed_seen_.size() < schedule_.size()) {
-    return rl;
-  }
-
-  std::map<int, Response> sorted(schedule_.begin(), schedule_.end());
-  for (auto& kv : sorted) {
-    rl.add_response(kv.second);
-  }
-  armed_seen_.clear();
   return rl;
 }
 
