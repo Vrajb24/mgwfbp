@@ -1,0 +1,10 @@
+nocache np=16 run=1: avg=5874.11 ms
+nocache np=16 run=2: avg=5256.13 ms
+nocache np=16 run=3: avg=5606.17 ms
+nocache np=16 run=4: avg=5545.09 ms
+nocache np=16 run=5: avg=5389.87 ms
+bypass np=16 run=1: avg=5086.02 ms
+bypass np=16 run=2: avg=5383.12 ms
+bypass np=16 run=3: avg=5427.90 ms
+bypass np=16 run=4: avg=5001.73 ms
+bypass np=16 run=5: avg=4223.21 ms
