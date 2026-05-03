@@ -1,0 +1,25 @@
+{
+  "np": 8,
+  "model": "resnet50",
+  "batch_size": 32,
+  "hwtag": "param-2node-quick",
+  "threads": 8,
+  "final_config": "mgwfbp_config_v2_108g.json",
+  "final_num_groups": 108,
+  "final_iter_end_ms_predicted": 12013.364482316212,
+  "lookup_parametric_fit": {
+    "alpha_ms": -0.6416462694510331,
+    "beta_ms_per_byte": 1.0741827263430526e-06,
+    "latency_floor_ms": 0.03728214651346207
+  },
+  "phase_b": {
+    "n_layers": 161,
+    "total_backward_ms": 12013.296
+  },
+  "phase_c": {
+    "n_measurements": 10
+  },
+  "phase_d": {
+    "enabled": true
+  }
+}

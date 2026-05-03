@@ -1,0 +1,1498 @@
+{
+  "model": "resnet50",
+  "method": "v5_overlap_aware_dp",
+  "np": 8,
+  "num_groups": 111,
+  "total_tensors": 161,
+  "tensor_to_group": {
+    "fc.bias": 0,
+    "fc.weight": 0,
+    "layer4.2.bn3.weight": 1,
+    "layer4.2.bn3.bias": 2,
+    "layer4.2.conv3.weight": 3,
+    "layer4.2.bn2.weight": 4,
+    "layer4.2.bn2.bias": 4,
+    "layer4.2.conv2.weight": 5,
+    "layer4.2.bn1.weight": 6,
+    "layer4.2.bn1.bias": 6,
+    "layer4.2.conv1.weight": 7,
+    "layer4.1.bn3.weight": 8,
+    "layer4.1.bn3.bias": 9,
+    "layer4.1.conv3.weight": 10,
+    "layer4.1.bn2.weight": 11,
+    "layer4.1.bn2.bias": 11,
+    "layer4.1.conv2.weight": 12,
+    "layer4.1.bn1.weight": 13,
+    "layer4.1.bn1.bias": 13,
+    "layer4.1.conv1.weight": 14,
+    "layer4.0.downsample.1.weight": 15,
+    "layer4.0.downsample.1.bias": 16,
+    "layer4.0.downsample.0.weight": 17,
+    "layer4.0.bn3.weight": 18,
+    "layer4.0.bn3.bias": 19,
+    "layer4.0.conv3.weight": 20,
+    "layer4.0.bn2.weight": 21,
+    "layer4.0.bn2.bias": 21,
+    "layer4.0.conv2.weight": 22,
+    "layer4.0.bn1.weight": 23,
+    "layer4.0.bn1.bias": 23,
+    "layer4.0.conv1.weight": 24,
+    "layer3.5.bn3.weight": 25,
+    "layer3.5.bn3.bias": 26,
+    "layer3.5.conv3.weight": 27,
+    "layer3.5.bn2.weight": 28,
+    "layer3.5.bn2.bias": 29,
+    "layer3.5.conv2.weight": 30,
+    "layer3.5.bn1.weight": 31,
+    "layer3.5.bn1.bias": 32,
+    "layer3.5.conv1.weight": 33,
+    "layer3.4.bn3.weight": 34,
+    "layer3.4.bn3.bias": 35,
+    "layer3.4.conv3.weight": 36,
+    "layer3.4.bn2.weight": 37,
+    "layer3.4.bn2.bias": 38,
+    "layer3.4.conv2.weight": 39,
+    "layer3.4.bn1.weight": 40,
+    "layer3.4.bn1.bias": 41,
+    "layer3.4.conv1.weight": 42,
+    "layer3.3.bn3.weight": 43,
+    "layer3.3.bn3.bias": 44,
+    "layer3.3.conv3.weight": 45,
+    "layer3.3.bn2.weight": 46,
+    "layer3.3.bn2.bias": 47,
+    "layer3.3.conv2.weight": 48,
+    "layer3.3.bn1.weight": 49,
+    "layer3.3.bn1.bias": 50,
+    "layer3.3.conv1.weight": 51,
+    "layer3.2.bn3.weight": 52,
+    "layer3.2.bn3.bias": 53,
+    "layer3.2.conv3.weight": 54,
+    "layer3.2.bn2.weight": 55,
+    "layer3.2.bn2.bias": 56,
+    "layer3.2.conv2.weight": 57,
+    "layer3.2.bn1.weight": 58,
+    "layer3.2.bn1.bias": 59,
+    "layer3.2.conv1.weight": 60,
+    "layer3.1.bn3.weight": 61,
+    "layer3.1.bn3.bias": 62,
+    "layer3.1.conv3.weight": 63,
+    "layer3.1.bn2.weight": 64,
+    "layer3.1.bn2.bias": 65,
+    "layer3.1.conv2.weight": 66,
+    "layer3.1.bn1.weight": 67,
+    "layer3.1.bn1.bias": 68,
+    "layer3.1.conv1.weight": 69,
+    "layer3.0.downsample.1.weight": 70,
+    "layer3.0.downsample.1.bias": 71,
+    "layer3.0.downsample.0.weight": 72,
+    "layer3.0.bn3.weight": 73,
+    "layer3.0.bn3.bias": 74,
+    "layer3.0.conv3.weight": 75,
+    "layer3.0.bn2.weight": 76,
+    "layer3.0.bn2.bias": 77,
+    "layer3.0.conv2.weight": 78,
+    "layer3.0.bn1.weight": 79,
+    "layer3.0.bn1.bias": 80,
+    "layer3.0.conv1.weight": 81,
+    "layer2.3.bn3.weight": 82,
+    "layer2.3.bn3.bias": 82,
+    "layer2.3.conv3.weight": 83,
+    "layer2.3.bn2.weight": 84,
+    "layer2.3.bn2.bias": 84,
+    "layer2.3.conv2.weight": 84,
+    "layer2.3.bn1.weight": 85,
+    "layer2.3.bn1.bias": 85,
+    "layer2.3.conv1.weight": 85,
+    "layer2.2.bn3.weight": 86,
+    "layer2.2.bn3.bias": 86,
+    "layer2.2.conv3.weight": 87,
+    "layer2.2.bn2.weight": 88,
+    "layer2.2.bn2.bias": 88,
+    "layer2.2.conv2.weight": 88,
+    "layer2.2.bn1.weight": 89,
+    "layer2.2.bn1.bias": 89,
+    "layer2.2.conv1.weight": 89,
+    "layer2.1.bn3.weight": 90,
+    "layer2.1.bn3.bias": 90,
+    "layer2.1.conv3.weight": 91,
+    "layer2.1.bn2.weight": 92,
+    "layer2.1.bn2.bias": 92,
+    "layer2.1.conv2.weight": 92,
+    "layer2.1.bn1.weight": 93,
+    "layer2.1.bn1.bias": 93,
+    "layer2.1.conv1.weight": 93,
+    "layer2.0.downsample.1.weight": 94,
+    "layer2.0.downsample.1.bias": 94,
+    "layer2.0.downsample.0.weight": 95,
+    "layer2.0.bn3.weight": 96,
+    "layer2.0.bn3.bias": 96,
+    "layer2.0.conv3.weight": 97,
+    "layer2.0.bn2.weight": 98,
+    "layer2.0.bn2.bias": 98,
+    "layer2.0.conv2.weight": 98,
+    "layer2.0.bn1.weight": 99,
+    "layer2.0.bn1.bias": 99,
+    "layer2.0.conv1.weight": 99,
+    "layer1.2.bn3.weight": 100,
+    "layer1.2.bn3.bias": 100,
+    "layer1.2.conv3.weight": 100,
+    "layer1.2.bn2.weight": 101,
+    "layer1.2.bn2.bias": 101,
+    "layer1.2.conv2.weight": 101,
+    "layer1.2.bn1.weight": 102,
+    "layer1.2.bn1.bias": 102,
+    "layer1.2.conv1.weight": 102,
+    "layer1.1.bn3.weight": 103,
+    "layer1.1.bn3.bias": 103,
+    "layer1.1.conv3.weight": 103,
+    "layer1.1.bn2.weight": 104,
+    "layer1.1.bn2.bias": 104,
+    "layer1.1.conv2.weight": 104,
+    "layer1.1.bn1.weight": 105,
+    "layer1.1.bn1.bias": 105,
+    "layer1.1.conv1.weight": 105,
+    "layer1.0.downsample.1.weight": 106,
+    "layer1.0.downsample.1.bias": 106,
+    "layer1.0.downsample.0.weight": 106,
+    "layer1.0.bn3.weight": 107,
+    "layer1.0.bn3.bias": 107,
+    "layer1.0.conv3.weight": 107,
+    "layer1.0.bn2.weight": 108,
+    "layer1.0.bn2.bias": 108,
+    "layer1.0.conv2.weight": 108,
+    "layer1.0.bn1.weight": 109,
+    "layer1.0.bn1.bias": 109,
+    "layer1.0.conv1.weight": 109,
+    "bn1.weight": 110,
+    "bn1.bias": 110,
+    "conv1.weight": 110
+  },
+  "groups": [
+    {
+      "group_id": 0,
+      "tensors": [
+        "fc.bias",
+        "fc.weight"
+      ],
+      "tensor_names": [
+        "fc.bias",
+        "fc.weight"
+      ],
+      "num_tensors": 2,
+      "total_size_bytes": 8195669
+    },
+    {
+      "group_id": 1,
+      "tensors": [
+        "layer4.2.bn3.weight"
+      ],
+      "tensor_names": [
+        "layer4.2.bn3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 8388
+    },
+    {
+      "group_id": 2,
+      "tensors": [
+        "layer4.2.bn3.bias"
+      ],
+      "tensor_names": [
+        "layer4.2.bn3.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 8388
+    },
+    {
+      "group_id": 3,
+      "tensors": [
+        "layer4.2.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer4.2.conv3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194304
+    },
+    {
+      "group_id": 4,
+      "tensors": [
+        "layer4.2.bn2.weight",
+        "layer4.2.bn2.bias"
+      ],
+      "tensor_names": [
+        "layer4.2.bn2.weight",
+        "layer4.2.bn2.bias"
+      ],
+      "num_tensors": 2,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 5,
+      "tensors": [
+        "layer4.2.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer4.2.conv2.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 9437184
+    },
+    {
+      "group_id": 6,
+      "tensors": [
+        "layer4.2.bn1.weight",
+        "layer4.2.bn1.bias"
+      ],
+      "tensor_names": [
+        "layer4.2.bn1.weight",
+        "layer4.2.bn1.bias"
+      ],
+      "num_tensors": 2,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 7,
+      "tensors": [
+        "layer4.2.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer4.2.conv1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194304
+    },
+    {
+      "group_id": 8,
+      "tensors": [
+        "layer4.1.bn3.weight"
+      ],
+      "tensor_names": [
+        "layer4.1.bn3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 8388
+    },
+    {
+      "group_id": 9,
+      "tensors": [
+        "layer4.1.bn3.bias"
+      ],
+      "tensor_names": [
+        "layer4.1.bn3.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 8388
+    },
+    {
+      "group_id": 10,
+      "tensors": [
+        "layer4.1.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer4.1.conv3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194304
+    },
+    {
+      "group_id": 11,
+      "tensors": [
+        "layer4.1.bn2.weight",
+        "layer4.1.bn2.bias"
+      ],
+      "tensor_names": [
+        "layer4.1.bn2.weight",
+        "layer4.1.bn2.bias"
+      ],
+      "num_tensors": 2,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 12,
+      "tensors": [
+        "layer4.1.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer4.1.conv2.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 9437184
+    },
+    {
+      "group_id": 13,
+      "tensors": [
+        "layer4.1.bn1.weight",
+        "layer4.1.bn1.bias"
+      ],
+      "tensor_names": [
+        "layer4.1.bn1.weight",
+        "layer4.1.bn1.bias"
+      ],
+      "num_tensors": 2,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 14,
+      "tensors": [
+        "layer4.1.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer4.1.conv1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194304
+    },
+    {
+      "group_id": 15,
+      "tensors": [
+        "layer4.0.downsample.1.weight"
+      ],
+      "tensor_names": [
+        "layer4.0.downsample.1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 8388
+    },
+    {
+      "group_id": 16,
+      "tensors": [
+        "layer4.0.downsample.1.bias"
+      ],
+      "tensor_names": [
+        "layer4.0.downsample.1.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 8388
+    },
+    {
+      "group_id": 17,
+      "tensors": [
+        "layer4.0.downsample.0.weight"
+      ],
+      "tensor_names": [
+        "layer4.0.downsample.0.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 8388608
+    },
+    {
+      "group_id": 18,
+      "tensors": [
+        "layer4.0.bn3.weight"
+      ],
+      "tensor_names": [
+        "layer4.0.bn3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 8388
+    },
+    {
+      "group_id": 19,
+      "tensors": [
+        "layer4.0.bn3.bias"
+      ],
+      "tensor_names": [
+        "layer4.0.bn3.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 8388
+    },
+    {
+      "group_id": 20,
+      "tensors": [
+        "layer4.0.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer4.0.conv3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194304
+    },
+    {
+      "group_id": 21,
+      "tensors": [
+        "layer4.0.bn2.weight",
+        "layer4.0.bn2.bias"
+      ],
+      "tensor_names": [
+        "layer4.0.bn2.weight",
+        "layer4.0.bn2.bias"
+      ],
+      "num_tensors": 2,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 22,
+      "tensors": [
+        "layer4.0.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer4.0.conv2.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 9437184
+    },
+    {
+      "group_id": 23,
+      "tensors": [
+        "layer4.0.bn1.weight",
+        "layer4.0.bn1.bias"
+      ],
+      "tensor_names": [
+        "layer4.0.bn1.weight",
+        "layer4.0.bn1.bias"
+      ],
+      "num_tensors": 2,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 24,
+      "tensors": [
+        "layer4.0.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer4.0.conv1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 2097152
+    },
+    {
+      "group_id": 25,
+      "tensors": [
+        "layer3.5.bn3.weight"
+      ],
+      "tensor_names": [
+        "layer3.5.bn3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 26,
+      "tensors": [
+        "layer3.5.bn3.bias"
+      ],
+      "tensor_names": [
+        "layer3.5.bn3.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 27,
+      "tensors": [
+        "layer3.5.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer3.5.conv3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048576
+    },
+    {
+      "group_id": 28,
+      "tensors": [
+        "layer3.5.bn2.weight"
+      ],
+      "tensor_names": [
+        "layer3.5.bn2.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 29,
+      "tensors": [
+        "layer3.5.bn2.bias"
+      ],
+      "tensor_names": [
+        "layer3.5.bn2.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 30,
+      "tensors": [
+        "layer3.5.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer3.5.conv2.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 2359296
+    },
+    {
+      "group_id": 31,
+      "tensors": [
+        "layer3.5.bn1.weight"
+      ],
+      "tensor_names": [
+        "layer3.5.bn1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 32,
+      "tensors": [
+        "layer3.5.bn1.bias"
+      ],
+      "tensor_names": [
+        "layer3.5.bn1.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 33,
+      "tensors": [
+        "layer3.5.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer3.5.conv1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048576
+    },
+    {
+      "group_id": 34,
+      "tensors": [
+        "layer3.4.bn3.weight"
+      ],
+      "tensor_names": [
+        "layer3.4.bn3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 35,
+      "tensors": [
+        "layer3.4.bn3.bias"
+      ],
+      "tensor_names": [
+        "layer3.4.bn3.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 36,
+      "tensors": [
+        "layer3.4.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer3.4.conv3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048576
+    },
+    {
+      "group_id": 37,
+      "tensors": [
+        "layer3.4.bn2.weight"
+      ],
+      "tensor_names": [
+        "layer3.4.bn2.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 38,
+      "tensors": [
+        "layer3.4.bn2.bias"
+      ],
+      "tensor_names": [
+        "layer3.4.bn2.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 39,
+      "tensors": [
+        "layer3.4.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer3.4.conv2.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 2359296
+    },
+    {
+      "group_id": 40,
+      "tensors": [
+        "layer3.4.bn1.weight"
+      ],
+      "tensor_names": [
+        "layer3.4.bn1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 41,
+      "tensors": [
+        "layer3.4.bn1.bias"
+      ],
+      "tensor_names": [
+        "layer3.4.bn1.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 42,
+      "tensors": [
+        "layer3.4.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer3.4.conv1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048576
+    },
+    {
+      "group_id": 43,
+      "tensors": [
+        "layer3.3.bn3.weight"
+      ],
+      "tensor_names": [
+        "layer3.3.bn3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 44,
+      "tensors": [
+        "layer3.3.bn3.bias"
+      ],
+      "tensor_names": [
+        "layer3.3.bn3.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 45,
+      "tensors": [
+        "layer3.3.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer3.3.conv3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048576
+    },
+    {
+      "group_id": 46,
+      "tensors": [
+        "layer3.3.bn2.weight"
+      ],
+      "tensor_names": [
+        "layer3.3.bn2.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 47,
+      "tensors": [
+        "layer3.3.bn2.bias"
+      ],
+      "tensor_names": [
+        "layer3.3.bn2.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 48,
+      "tensors": [
+        "layer3.3.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer3.3.conv2.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 2359296
+    },
+    {
+      "group_id": 49,
+      "tensors": [
+        "layer3.3.bn1.weight"
+      ],
+      "tensor_names": [
+        "layer3.3.bn1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 50,
+      "tensors": [
+        "layer3.3.bn1.bias"
+      ],
+      "tensor_names": [
+        "layer3.3.bn1.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 51,
+      "tensors": [
+        "layer3.3.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer3.3.conv1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048576
+    },
+    {
+      "group_id": 52,
+      "tensors": [
+        "layer3.2.bn3.weight"
+      ],
+      "tensor_names": [
+        "layer3.2.bn3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 53,
+      "tensors": [
+        "layer3.2.bn3.bias"
+      ],
+      "tensor_names": [
+        "layer3.2.bn3.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 54,
+      "tensors": [
+        "layer3.2.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer3.2.conv3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048576
+    },
+    {
+      "group_id": 55,
+      "tensors": [
+        "layer3.2.bn2.weight"
+      ],
+      "tensor_names": [
+        "layer3.2.bn2.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 56,
+      "tensors": [
+        "layer3.2.bn2.bias"
+      ],
+      "tensor_names": [
+        "layer3.2.bn2.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 57,
+      "tensors": [
+        "layer3.2.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer3.2.conv2.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 2359296
+    },
+    {
+      "group_id": 58,
+      "tensors": [
+        "layer3.2.bn1.weight"
+      ],
+      "tensor_names": [
+        "layer3.2.bn1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 59,
+      "tensors": [
+        "layer3.2.bn1.bias"
+      ],
+      "tensor_names": [
+        "layer3.2.bn1.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 60,
+      "tensors": [
+        "layer3.2.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer3.2.conv1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048576
+    },
+    {
+      "group_id": 61,
+      "tensors": [
+        "layer3.1.bn3.weight"
+      ],
+      "tensor_names": [
+        "layer3.1.bn3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 62,
+      "tensors": [
+        "layer3.1.bn3.bias"
+      ],
+      "tensor_names": [
+        "layer3.1.bn3.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 63,
+      "tensors": [
+        "layer3.1.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer3.1.conv3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048576
+    },
+    {
+      "group_id": 64,
+      "tensors": [
+        "layer3.1.bn2.weight"
+      ],
+      "tensor_names": [
+        "layer3.1.bn2.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 65,
+      "tensors": [
+        "layer3.1.bn2.bias"
+      ],
+      "tensor_names": [
+        "layer3.1.bn2.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 66,
+      "tensors": [
+        "layer3.1.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer3.1.conv2.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 2359296
+    },
+    {
+      "group_id": 67,
+      "tensors": [
+        "layer3.1.bn1.weight"
+      ],
+      "tensor_names": [
+        "layer3.1.bn1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 68,
+      "tensors": [
+        "layer3.1.bn1.bias"
+      ],
+      "tensor_names": [
+        "layer3.1.bn1.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 69,
+      "tensors": [
+        "layer3.1.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer3.1.conv1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048576
+    },
+    {
+      "group_id": 70,
+      "tensors": [
+        "layer3.0.downsample.1.weight"
+      ],
+      "tensor_names": [
+        "layer3.0.downsample.1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 71,
+      "tensors": [
+        "layer3.0.downsample.1.bias"
+      ],
+      "tensor_names": [
+        "layer3.0.downsample.1.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 72,
+      "tensors": [
+        "layer3.0.downsample.0.weight"
+      ],
+      "tensor_names": [
+        "layer3.0.downsample.0.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 2097152
+    },
+    {
+      "group_id": 73,
+      "tensors": [
+        "layer3.0.bn3.weight"
+      ],
+      "tensor_names": [
+        "layer3.0.bn3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 74,
+      "tensors": [
+        "layer3.0.bn3.bias"
+      ],
+      "tensor_names": [
+        "layer3.0.bn3.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 75,
+      "tensors": [
+        "layer3.0.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer3.0.conv3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048576
+    },
+    {
+      "group_id": 76,
+      "tensors": [
+        "layer3.0.bn2.weight"
+      ],
+      "tensor_names": [
+        "layer3.0.bn2.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 77,
+      "tensors": [
+        "layer3.0.bn2.bias"
+      ],
+      "tensor_names": [
+        "layer3.0.bn2.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 78,
+      "tensors": [
+        "layer3.0.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer3.0.conv2.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 2359296
+    },
+    {
+      "group_id": 79,
+      "tensors": [
+        "layer3.0.bn1.weight"
+      ],
+      "tensor_names": [
+        "layer3.0.bn1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 80,
+      "tensors": [
+        "layer3.0.bn1.bias"
+      ],
+      "tensor_names": [
+        "layer3.0.bn1.bias"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 1048
+    },
+    {
+      "group_id": 81,
+      "tensors": [
+        "layer3.0.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer3.0.conv1.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 524288
+    },
+    {
+      "group_id": 82,
+      "tensors": [
+        "layer2.3.bn3.weight",
+        "layer2.3.bn3.bias"
+      ],
+      "tensor_names": [
+        "layer2.3.bn3.weight",
+        "layer2.3.bn3.bias"
+      ],
+      "num_tensors": 2,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 83,
+      "tensors": [
+        "layer2.3.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer2.3.conv3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 262144
+    },
+    {
+      "group_id": 84,
+      "tensors": [
+        "layer2.3.bn2.weight",
+        "layer2.3.bn2.bias",
+        "layer2.3.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer2.3.bn2.weight",
+        "layer2.3.bn2.bias",
+        "layer2.3.conv2.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 589299
+    },
+    {
+      "group_id": 85,
+      "tensors": [
+        "layer2.3.bn1.weight",
+        "layer2.3.bn1.bias",
+        "layer2.3.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer2.3.bn1.weight",
+        "layer2.3.bn1.bias",
+        "layer2.3.conv1.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 262144
+    },
+    {
+      "group_id": 86,
+      "tensors": [
+        "layer2.2.bn3.weight",
+        "layer2.2.bn3.bias"
+      ],
+      "tensor_names": [
+        "layer2.2.bn3.weight",
+        "layer2.2.bn3.bias"
+      ],
+      "num_tensors": 2,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 87,
+      "tensors": [
+        "layer2.2.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer2.2.conv3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 262144
+    },
+    {
+      "group_id": 88,
+      "tensors": [
+        "layer2.2.bn2.weight",
+        "layer2.2.bn2.bias",
+        "layer2.2.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer2.2.bn2.weight",
+        "layer2.2.bn2.bias",
+        "layer2.2.conv2.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 589299
+    },
+    {
+      "group_id": 89,
+      "tensors": [
+        "layer2.2.bn1.weight",
+        "layer2.2.bn1.bias",
+        "layer2.2.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer2.2.bn1.weight",
+        "layer2.2.bn1.bias",
+        "layer2.2.conv1.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 262144
+    },
+    {
+      "group_id": 90,
+      "tensors": [
+        "layer2.1.bn3.weight",
+        "layer2.1.bn3.bias"
+      ],
+      "tensor_names": [
+        "layer2.1.bn3.weight",
+        "layer2.1.bn3.bias"
+      ],
+      "num_tensors": 2,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 91,
+      "tensors": [
+        "layer2.1.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer2.1.conv3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 262144
+    },
+    {
+      "group_id": 92,
+      "tensors": [
+        "layer2.1.bn2.weight",
+        "layer2.1.bn2.bias",
+        "layer2.1.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer2.1.bn2.weight",
+        "layer2.1.bn2.bias",
+        "layer2.1.conv2.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 589299
+    },
+    {
+      "group_id": 93,
+      "tensors": [
+        "layer2.1.bn1.weight",
+        "layer2.1.bn1.bias",
+        "layer2.1.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer2.1.bn1.weight",
+        "layer2.1.bn1.bias",
+        "layer2.1.conv1.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 262144
+    },
+    {
+      "group_id": 94,
+      "tensors": [
+        "layer2.0.downsample.1.weight",
+        "layer2.0.downsample.1.bias"
+      ],
+      "tensor_names": [
+        "layer2.0.downsample.1.weight",
+        "layer2.0.downsample.1.bias"
+      ],
+      "num_tensors": 2,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 95,
+      "tensors": [
+        "layer2.0.downsample.0.weight"
+      ],
+      "tensor_names": [
+        "layer2.0.downsample.0.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 524288
+    },
+    {
+      "group_id": 96,
+      "tensors": [
+        "layer2.0.bn3.weight",
+        "layer2.0.bn3.bias"
+      ],
+      "tensor_names": [
+        "layer2.0.bn3.weight",
+        "layer2.0.bn3.bias"
+      ],
+      "num_tensors": 2,
+      "total_size_bytes": 4194
+    },
+    {
+      "group_id": 97,
+      "tensors": [
+        "layer2.0.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer2.0.conv3.weight"
+      ],
+      "num_tensors": 1,
+      "total_size_bytes": 262144
+    },
+    {
+      "group_id": 98,
+      "tensors": [
+        "layer2.0.bn2.weight",
+        "layer2.0.bn2.bias",
+        "layer2.0.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer2.0.bn2.weight",
+        "layer2.0.bn2.bias",
+        "layer2.0.conv2.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 589299
+    },
+    {
+      "group_id": 99,
+      "tensors": [
+        "layer2.0.bn1.weight",
+        "layer2.0.bn1.bias",
+        "layer2.0.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer2.0.bn1.weight",
+        "layer2.0.bn1.bias",
+        "layer2.0.conv1.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 131072
+    },
+    {
+      "group_id": 100,
+      "tensors": [
+        "layer1.2.bn3.weight",
+        "layer1.2.bn3.bias",
+        "layer1.2.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer1.2.bn3.weight",
+        "layer1.2.bn3.bias",
+        "layer1.2.conv3.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 67107
+    },
+    {
+      "group_id": 101,
+      "tensors": [
+        "layer1.2.bn2.weight",
+        "layer1.2.bn2.bias",
+        "layer1.2.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer1.2.bn2.weight",
+        "layer1.2.bn2.bias",
+        "layer1.2.conv2.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 147849
+    },
+    {
+      "group_id": 102,
+      "tensors": [
+        "layer1.2.bn1.weight",
+        "layer1.2.bn1.bias",
+        "layer1.2.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer1.2.bn1.weight",
+        "layer1.2.bn1.bias",
+        "layer1.2.conv1.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 65011
+    },
+    {
+      "group_id": 103,
+      "tensors": [
+        "layer1.1.bn3.weight",
+        "layer1.1.bn3.bias",
+        "layer1.1.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer1.1.bn3.weight",
+        "layer1.1.bn3.bias",
+        "layer1.1.conv3.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 67107
+    },
+    {
+      "group_id": 104,
+      "tensors": [
+        "layer1.1.bn2.weight",
+        "layer1.1.bn2.bias",
+        "layer1.1.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer1.1.bn2.weight",
+        "layer1.1.bn2.bias",
+        "layer1.1.conv2.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 147849
+    },
+    {
+      "group_id": 105,
+      "tensors": [
+        "layer1.1.bn1.weight",
+        "layer1.1.bn1.bias",
+        "layer1.1.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer1.1.bn1.weight",
+        "layer1.1.bn1.bias",
+        "layer1.1.conv1.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 65011
+    },
+    {
+      "group_id": 106,
+      "tensors": [
+        "layer1.0.downsample.1.weight",
+        "layer1.0.downsample.1.bias",
+        "layer1.0.downsample.0.weight"
+      ],
+      "tensor_names": [
+        "layer1.0.downsample.1.weight",
+        "layer1.0.downsample.1.bias",
+        "layer1.0.downsample.0.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 67107
+    },
+    {
+      "group_id": 107,
+      "tensors": [
+        "layer1.0.bn3.weight",
+        "layer1.0.bn3.bias",
+        "layer1.0.conv3.weight"
+      ],
+      "tensor_names": [
+        "layer1.0.bn3.weight",
+        "layer1.0.bn3.bias",
+        "layer1.0.conv3.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 67107
+    },
+    {
+      "group_id": 108,
+      "tensors": [
+        "layer1.0.bn2.weight",
+        "layer1.0.bn2.bias",
+        "layer1.0.conv2.weight"
+      ],
+      "tensor_names": [
+        "layer1.0.bn2.weight",
+        "layer1.0.bn2.bias",
+        "layer1.0.conv2.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 147849
+    },
+    {
+      "group_id": 109,
+      "tensors": [
+        "layer1.0.bn1.weight",
+        "layer1.0.bn1.bias",
+        "layer1.0.conv1.weight"
+      ],
+      "tensor_names": [
+        "layer1.0.bn1.weight",
+        "layer1.0.bn1.bias",
+        "layer1.0.conv1.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 16777
+    },
+    {
+      "group_id": 110,
+      "tensors": [
+        "bn1.weight",
+        "bn1.bias",
+        "conv1.weight"
+      ],
+      "tensor_names": [
+        "bn1.weight",
+        "bn1.bias",
+        "conv1.weight"
+      ],
+      "num_tensors": 3,
+      "total_size_bytes": 37748
+    }
+  ],
+  "lookup_summary": {
+    "alpha_ms": -0.6468917567133183,
+    "beta_ms_per_byte": 1.0733957362713415e-06,
+    "latency_floor_ms": 0.03688894212245941
+  }
+}
