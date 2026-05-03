@@ -1,0 +1,62 @@
+{
+  "cached_bypass": {
+    "n_trials": 2,
+    "neg_n_events_total": 322,
+    "neg_min_ms": 1569.559,
+    "neg_p10_ms": 1827.6428,
+    "neg_median_ms": 3510.706,
+    "neg_mean_ms": 3548.525695652174,
+    "neg_p90_ms": 5418.461700000002,
+    "neg_max_ms": 5705.695,
+    "neg_union_per_trial_s": 15.889969500000001,
+    "fast_events_per_trial": 0,
+    "mpi_n_events_per_trial": 3944.5,
+    "mpi_total_per_trial_s": 236.88953550000028,
+    "mpi_per_event_mean_ms": 60.05565610343516
+  },
+  "cached_mgwfbp": {
+    "n_trials": 2,
+    "neg_n_events_total": 8050,
+    "neg_min_ms": 1246.434,
+    "neg_p10_ms": 1858.2159,
+    "neg_median_ms": 4011.9790000000003,
+    "neg_mean_ms": 4633.521910062112,
+    "neg_p90_ms": 8413.385,
+    "neg_max_ms": 12273.751,
+    "neg_union_per_trial_s": 392.0830645,
+    "fast_events_per_trial": 0,
+    "mpi_n_events_per_trial": 4025,
+    "mpi_total_per_trial_s": 4.2325634999999995,
+    "mpi_per_event_mean_ms": 1.0515685714285714
+  },
+  "cached_vanilla": {
+    "n_trials": 2,
+    "neg_n_events_total": 8050,
+    "neg_min_ms": 1229.997,
+    "neg_p10_ms": 2009.9738,
+    "neg_median_ms": 5534.391,
+    "neg_mean_ms": 5398.563288695652,
+    "neg_p90_ms": 9013.2161,
+    "neg_max_ms": 12113.158,
+    "neg_union_per_trial_s": 398.405465,
+    "fast_events_per_trial": 0,
+    "mpi_n_events_per_trial": 4025,
+    "mpi_total_per_trial_s": 3.4772585000000045,
+    "mpi_per_event_mean_ms": 0.8639151552795031
+  },
+  "uncached_vanilla": {
+    "n_trials": 2,
+    "neg_n_events_total": 8050,
+    "neg_min_ms": 1326.517,
+    "neg_p10_ms": 1907.7937,
+    "neg_median_ms": 4708.9220000000005,
+    "neg_mean_ms": 5056.708353291925,
+    "neg_p90_ms": 8993.402900000001,
+    "neg_max_ms": 12070.334,
+    "neg_union_per_trial_s": 393.3656705,
+    "fast_events_per_trial": 0,
+    "mpi_n_events_per_trial": 4025,
+    "mpi_total_per_trial_s": 3.9030840000000118,
+    "mpi_per_event_mean_ms": 0.9697103105590062
+  }
+}

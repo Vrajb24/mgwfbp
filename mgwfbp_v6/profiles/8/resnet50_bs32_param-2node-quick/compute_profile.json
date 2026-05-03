@@ -1,0 +1,810 @@
+{
+  "layers": [
+    {
+      "name": "fc.bias",
+      "backward_time_ms": 109.898,
+      "size_bytes": 4194
+    },
+    {
+      "name": "fc.weight",
+      "backward_time_ms": 0.132,
+      "size_bytes": 8191475
+    },
+    {
+      "name": "layer4.2.bn3.weight",
+      "backward_time_ms": 44.95,
+      "size_bytes": 8388
+    },
+    {
+      "name": "layer4.2.bn3.bias",
+      "backward_time_ms": 0.096,
+      "size_bytes": 8388
+    },
+    {
+      "name": "layer4.2.conv3.weight",
+      "backward_time_ms": 139.0,
+      "size_bytes": 4194304
+    },
+    {
+      "name": "layer4.2.bn2.weight",
+      "backward_time_ms": 36.370999999999995,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer4.2.bn2.bias",
+      "backward_time_ms": 0.094,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer4.2.conv2.weight",
+      "backward_time_ms": 166.5645,
+      "size_bytes": 9437184
+    },
+    {
+      "name": "layer4.2.bn1.weight",
+      "backward_time_ms": 29.240000000000002,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer4.2.bn1.bias",
+      "backward_time_ms": 0.07600000000000001,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer4.2.conv1.weight",
+      "backward_time_ms": 173.06,
+      "size_bytes": 4194304
+    },
+    {
+      "name": "layer4.1.bn3.weight",
+      "backward_time_ms": 30.579,
+      "size_bytes": 8388
+    },
+    {
+      "name": "layer4.1.bn3.bias",
+      "backward_time_ms": 0.1195,
+      "size_bytes": 8388
+    },
+    {
+      "name": "layer4.1.conv3.weight",
+      "backward_time_ms": 143.0875,
+      "size_bytes": 4194304
+    },
+    {
+      "name": "layer4.1.bn2.weight",
+      "backward_time_ms": 37.942,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer4.1.bn2.bias",
+      "backward_time_ms": 0.07650000000000001,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer4.1.conv2.weight",
+      "backward_time_ms": 180.31900000000002,
+      "size_bytes": 9437184
+    },
+    {
+      "name": "layer4.1.bn1.weight",
+      "backward_time_ms": 31.354,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer4.1.bn1.bias",
+      "backward_time_ms": 0.0885,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer4.1.conv1.weight",
+      "backward_time_ms": 162.33249999999998,
+      "size_bytes": 4194304
+    },
+    {
+      "name": "layer4.0.downsample.1.weight",
+      "backward_time_ms": 44.144499999999994,
+      "size_bytes": 8388
+    },
+    {
+      "name": "layer4.0.downsample.1.bias",
+      "backward_time_ms": 0.093,
+      "size_bytes": 8388
+    },
+    {
+      "name": "layer4.0.downsample.0.weight",
+      "backward_time_ms": 189.118,
+      "size_bytes": 8388608
+    },
+    {
+      "name": "layer4.0.bn3.weight",
+      "backward_time_ms": 16.8345,
+      "size_bytes": 8388
+    },
+    {
+      "name": "layer4.0.bn3.bias",
+      "backward_time_ms": 0.081,
+      "size_bytes": 8388
+    },
+    {
+      "name": "layer4.0.conv3.weight",
+      "backward_time_ms": 158.92700000000002,
+      "size_bytes": 4194304
+    },
+    {
+      "name": "layer4.0.bn2.weight",
+      "backward_time_ms": 38.338,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer4.0.bn2.bias",
+      "backward_time_ms": 0.095,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer4.0.conv2.weight",
+      "backward_time_ms": 175.518,
+      "size_bytes": 9437184
+    },
+    {
+      "name": "layer4.0.bn1.weight",
+      "backward_time_ms": 40.569,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer4.0.bn1.bias",
+      "backward_time_ms": 0.1015,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer4.0.conv1.weight",
+      "backward_time_ms": 206.96,
+      "size_bytes": 2097152
+    },
+    {
+      "name": "layer3.5.bn3.weight",
+      "backward_time_ms": 46.3975,
+      "size_bytes": 4194
+    },
+    {
+      "name": "layer3.5.bn3.bias",
+      "backward_time_ms": 0.0955,
+      "size_bytes": 4194
+    },
+    {
+      "name": "layer3.5.conv3.weight",
+      "backward_time_ms": 96.0155,
+      "size_bytes": 1048576
+    },
+    {
+      "name": "layer3.5.bn2.weight",
+      "backward_time_ms": 37.529,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.5.bn2.bias",
+      "backward_time_ms": 0.083,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.5.conv2.weight",
+      "backward_time_ms": 137.94650000000001,
+      "size_bytes": 2359296
+    },
+    {
+      "name": "layer3.5.bn1.weight",
+      "backward_time_ms": 28.045,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.5.bn1.bias",
+      "backward_time_ms": 0.0775,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.5.conv1.weight",
+      "backward_time_ms": 208.857,
+      "size_bytes": 1048576
+    },
+    {
+      "name": "layer3.4.bn3.weight",
+      "backward_time_ms": 47.9005,
+      "size_bytes": 4194
+    },
+    {
+      "name": "layer3.4.bn3.bias",
+      "backward_time_ms": 0.1005,
+      "size_bytes": 4194
+    },
+    {
+      "name": "layer3.4.conv3.weight",
+      "backward_time_ms": 178.846,
+      "size_bytes": 1048576
+    },
+    {
+      "name": "layer3.4.bn2.weight",
+      "backward_time_ms": 39.9645,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.4.bn2.bias",
+      "backward_time_ms": 0.08549999999999999,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.4.conv2.weight",
+      "backward_time_ms": 172.994,
+      "size_bytes": 2359296
+    },
+    {
+      "name": "layer3.4.bn1.weight",
+      "backward_time_ms": 33.9845,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.4.bn1.bias",
+      "backward_time_ms": 0.0965,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.4.conv1.weight",
+      "backward_time_ms": 201.113,
+      "size_bytes": 1048576
+    },
+    {
+      "name": "layer3.3.bn3.weight",
+      "backward_time_ms": 41.426,
+      "size_bytes": 4194
+    },
+    {
+      "name": "layer3.3.bn3.bias",
+      "backward_time_ms": 0.0905,
+      "size_bytes": 4194
+    },
+    {
+      "name": "layer3.3.conv3.weight",
+      "backward_time_ms": 179.983,
+      "size_bytes": 1048576
+    },
+    {
+      "name": "layer3.3.bn2.weight",
+      "backward_time_ms": 37.9285,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.3.bn2.bias",
+      "backward_time_ms": 0.08449999999999999,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.3.conv2.weight",
+      "backward_time_ms": 181.9075,
+      "size_bytes": 2359296
+    },
+    {
+      "name": "layer3.3.bn1.weight",
+      "backward_time_ms": 37.178,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.3.bn1.bias",
+      "backward_time_ms": 0.1095,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.3.conv1.weight",
+      "backward_time_ms": 180.631,
+      "size_bytes": 1048576
+    },
+    {
+      "name": "layer3.2.bn3.weight",
+      "backward_time_ms": 48.9615,
+      "size_bytes": 4194
+    },
+    {
+      "name": "layer3.2.bn3.bias",
+      "backward_time_ms": 0.104,
+      "size_bytes": 4194
+    },
+    {
+      "name": "layer3.2.conv3.weight",
+      "backward_time_ms": 178.89249999999998,
+      "size_bytes": 1048576
+    },
+    {
+      "name": "layer3.2.bn2.weight",
+      "backward_time_ms": 31.939999999999998,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.2.bn2.bias",
+      "backward_time_ms": 0.08549999999999999,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.2.conv2.weight",
+      "backward_time_ms": 169.857,
+      "size_bytes": 2359296
+    },
+    {
+      "name": "layer3.2.bn1.weight",
+      "backward_time_ms": 35.1475,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.2.bn1.bias",
+      "backward_time_ms": 0.11,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.2.conv1.weight",
+      "backward_time_ms": 187.0315,
+      "size_bytes": 1048576
+    },
+    {
+      "name": "layer3.1.bn3.weight",
+      "backward_time_ms": 41.6935,
+      "size_bytes": 4194
+    },
+    {
+      "name": "layer3.1.bn3.bias",
+      "backward_time_ms": 0.08349999999999999,
+      "size_bytes": 4194
+    },
+    {
+      "name": "layer3.1.conv3.weight",
+      "backward_time_ms": 167.003,
+      "size_bytes": 1048576
+    },
+    {
+      "name": "layer3.1.bn2.weight",
+      "backward_time_ms": 46.9195,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.1.bn2.bias",
+      "backward_time_ms": 0.116,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.1.conv2.weight",
+      "backward_time_ms": 153.73399999999998,
+      "size_bytes": 2359296
+    },
+    {
+      "name": "layer3.1.bn1.weight",
+      "backward_time_ms": 40.742000000000004,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.1.bn1.bias",
+      "backward_time_ms": 0.07450000000000001,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.1.conv1.weight",
+      "backward_time_ms": 204.9755,
+      "size_bytes": 1048576
+    },
+    {
+      "name": "layer3.0.downsample.1.weight",
+      "backward_time_ms": 41.387,
+      "size_bytes": 4194
+    },
+    {
+      "name": "layer3.0.downsample.1.bias",
+      "backward_time_ms": 0.1,
+      "size_bytes": 4194
+    },
+    {
+      "name": "layer3.0.downsample.0.weight",
+      "backward_time_ms": 220.802,
+      "size_bytes": 2097152
+    },
+    {
+      "name": "layer3.0.bn3.weight",
+      "backward_time_ms": 26.004,
+      "size_bytes": 4194
+    },
+    {
+      "name": "layer3.0.bn3.bias",
+      "backward_time_ms": 0.1245,
+      "size_bytes": 4194
+    },
+    {
+      "name": "layer3.0.conv3.weight",
+      "backward_time_ms": 177.0815,
+      "size_bytes": 1048576
+    },
+    {
+      "name": "layer3.0.bn2.weight",
+      "backward_time_ms": 43.010000000000005,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.0.bn2.bias",
+      "backward_time_ms": 0.124,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.0.conv2.weight",
+      "backward_time_ms": 174.67950000000002,
+      "size_bytes": 2359296
+    },
+    {
+      "name": "layer3.0.bn1.weight",
+      "backward_time_ms": 41.596999999999994,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.0.bn1.bias",
+      "backward_time_ms": 0.1285,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer3.0.conv1.weight",
+      "backward_time_ms": 222.53,
+      "size_bytes": 524288
+    },
+    {
+      "name": "layer2.3.bn3.weight",
+      "backward_time_ms": 55.289500000000004,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer2.3.bn3.bias",
+      "backward_time_ms": 0.1205,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer2.3.conv3.weight",
+      "backward_time_ms": 190.085,
+      "size_bytes": 262144
+    },
+    {
+      "name": "layer2.3.bn2.weight",
+      "backward_time_ms": 39.7605,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.3.bn2.bias",
+      "backward_time_ms": 0.082,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.3.conv2.weight",
+      "backward_time_ms": 189.8155,
+      "size_bytes": 589299
+    },
+    {
+      "name": "layer2.3.bn1.weight",
+      "backward_time_ms": 39.467,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.3.bn1.bias",
+      "backward_time_ms": 0.10250000000000001,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.3.conv1.weight",
+      "backward_time_ms": 196.7755,
+      "size_bytes": 262144
+    },
+    {
+      "name": "layer2.2.bn3.weight",
+      "backward_time_ms": 52.747,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer2.2.bn3.bias",
+      "backward_time_ms": 0.1255,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer2.2.conv3.weight",
+      "backward_time_ms": 185.38850000000002,
+      "size_bytes": 262144
+    },
+    {
+      "name": "layer2.2.bn2.weight",
+      "backward_time_ms": 35.311499999999995,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.2.bn2.bias",
+      "backward_time_ms": 0.0945,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.2.conv2.weight",
+      "backward_time_ms": 183.8435,
+      "size_bytes": 589299
+    },
+    {
+      "name": "layer2.2.bn1.weight",
+      "backward_time_ms": 27.858,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.2.bn1.bias",
+      "backward_time_ms": 0.1085,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.2.conv1.weight",
+      "backward_time_ms": 222.9645,
+      "size_bytes": 262144
+    },
+    {
+      "name": "layer2.1.bn3.weight",
+      "backward_time_ms": 45.320499999999996,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer2.1.bn3.bias",
+      "backward_time_ms": 0.0905,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer2.1.conv3.weight",
+      "backward_time_ms": 181.834,
+      "size_bytes": 262144
+    },
+    {
+      "name": "layer2.1.bn2.weight",
+      "backward_time_ms": 39.4275,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.1.bn2.bias",
+      "backward_time_ms": 0.097,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.1.conv2.weight",
+      "backward_time_ms": 202.91199999999998,
+      "size_bytes": 589299
+    },
+    {
+      "name": "layer2.1.bn1.weight",
+      "backward_time_ms": 43.795500000000004,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.1.bn1.bias",
+      "backward_time_ms": 0.118,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.1.conv1.weight",
+      "backward_time_ms": 205.704,
+      "size_bytes": 262144
+    },
+    {
+      "name": "layer2.0.downsample.1.weight",
+      "backward_time_ms": 49.1625,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer2.0.downsample.1.bias",
+      "backward_time_ms": 0.12,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer2.0.downsample.0.weight",
+      "backward_time_ms": 210.453,
+      "size_bytes": 524288
+    },
+    {
+      "name": "layer2.0.bn3.weight",
+      "backward_time_ms": 43.542500000000004,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer2.0.bn3.bias",
+      "backward_time_ms": 0.098,
+      "size_bytes": 2097
+    },
+    {
+      "name": "layer2.0.conv3.weight",
+      "backward_time_ms": 190.265,
+      "size_bytes": 262144
+    },
+    {
+      "name": "layer2.0.bn2.weight",
+      "backward_time_ms": 32.5325,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.0.bn2.bias",
+      "backward_time_ms": 0.10250000000000001,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.0.conv2.weight",
+      "backward_time_ms": 221.276,
+      "size_bytes": 589299
+    },
+    {
+      "name": "layer2.0.bn1.weight",
+      "backward_time_ms": 49.528999999999996,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.0.bn1.bias",
+      "backward_time_ms": 0.1135,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer2.0.conv1.weight",
+      "backward_time_ms": 258.084,
+      "size_bytes": 131072
+    },
+    {
+      "name": "layer1.2.bn3.weight",
+      "backward_time_ms": 69.757,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer1.2.bn3.bias",
+      "backward_time_ms": 0.1205,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer1.2.conv3.weight",
+      "backward_time_ms": 215.70850000000002,
+      "size_bytes": 65011
+    },
+    {
+      "name": "layer1.2.bn2.weight",
+      "backward_time_ms": 50.997,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer1.2.bn2.bias",
+      "backward_time_ms": 0.0915,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer1.2.conv2.weight",
+      "backward_time_ms": 163.05149999999998,
+      "size_bytes": 147849
+    },
+    {
+      "name": "layer1.2.bn1.weight",
+      "backward_time_ms": 38.546,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer1.2.bn1.bias",
+      "backward_time_ms": 0.10250000000000001,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer1.2.conv1.weight",
+      "backward_time_ms": 235.95,
+      "size_bytes": 65011
+    },
+    {
+      "name": "layer1.1.bn3.weight",
+      "backward_time_ms": 65.5735,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer1.1.bn3.bias",
+      "backward_time_ms": 0.109,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer1.1.conv3.weight",
+      "backward_time_ms": 188.42950000000002,
+      "size_bytes": 65011
+    },
+    {
+      "name": "layer1.1.bn2.weight",
+      "backward_time_ms": 35.772999999999996,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer1.1.bn2.bias",
+      "backward_time_ms": 0.10450000000000001,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer1.1.conv2.weight",
+      "backward_time_ms": 141.4265,
+      "size_bytes": 147849
+    },
+    {
+      "name": "layer1.1.bn1.weight",
+      "backward_time_ms": 31.7885,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer1.1.bn1.bias",
+      "backward_time_ms": 0.10250000000000001,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer1.1.conv1.weight",
+      "backward_time_ms": 194.428,
+      "size_bytes": 65011
+    },
+    {
+      "name": "layer1.0.downsample.1.weight",
+      "backward_time_ms": 54.482,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer1.0.downsample.1.bias",
+      "backward_time_ms": 0.10550000000000001,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer1.0.downsample.0.weight",
+      "backward_time_ms": 195.99599999999998,
+      "size_bytes": 65011
+    },
+    {
+      "name": "layer1.0.bn3.weight",
+      "backward_time_ms": 37.0065,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer1.0.bn3.bias",
+      "backward_time_ms": 0.108,
+      "size_bytes": 1048
+    },
+    {
+      "name": "layer1.0.conv3.weight",
+      "backward_time_ms": 183.85649999999998,
+      "size_bytes": 65011
+    },
+    {
+      "name": "layer1.0.bn2.weight",
+      "backward_time_ms": 54.153499999999994,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer1.0.bn2.bias",
+      "backward_time_ms": 0.1195,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer1.0.conv2.weight",
+      "backward_time_ms": 174.358,
+      "size_bytes": 147849
+    },
+    {
+      "name": "layer1.0.bn1.weight",
+      "backward_time_ms": 33.344500000000004,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer1.0.bn1.bias",
+      "backward_time_ms": 0.1015,
+      "size_bytes": 0
+    },
+    {
+      "name": "layer1.0.conv1.weight",
+      "backward_time_ms": 168.402,
+      "size_bytes": 16777
+    },
+    {
+      "name": "bn1.weight",
+      "backward_time_ms": 106.143,
+      "size_bytes": 0
+    },
+    {
+      "name": "bn1.bias",
+      "backward_time_ms": 0.0905,
+      "size_bytes": 0
+    },
+    {
+      "name": "conv1.weight",
+      "backward_time_ms": 77.78399999999999,
+      "size_bytes": 37748
+    }
+  ],
+  "total_backward_ms": 12013.296
+}
