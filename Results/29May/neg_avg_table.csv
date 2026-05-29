@@ -1,0 +1,5 @@
+np,nodes,baseline_avg_neg_ms,bypass_avg_neg_ms
+2,1,962,508
+4,2,1904,1434
+8,4,3464,2508
+16,4,8829,8105
