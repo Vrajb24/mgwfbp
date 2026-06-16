@@ -822,6 +822,11 @@ bool RunLoopOnce(HorovodGlobalState& state) {
   bool woken_early = false;
   {
     HVP_SCOPED_STAGE(SLEEP);
+    // Only record the span when there is an actual sleep/wait: at
+    // HOROVOD_CYCLE_TIME=0 this branch never sleeps and the zero-length
+    // spans flood the trace (2.7M observed in one armed-bypass run).
+    _hvp_scope_SLEEP.KeepOnlyIf(
+        sleep_duration > std::chrono::steady_clock::duration::zero());
     if (group_tracker.IsEnabled() && sleep_duration > std::chrono::steady_clock::duration::zero()) {
       // Convert sleep duration to microseconds for WaitForGroupComplete
       int64_t sleep_us = std::chrono::duration_cast<std::chrono::microseconds>(sleep_duration).count();
@@ -839,7 +844,21 @@ bool RunLoopOnce(HorovodGlobalState& state) {
   }
   state.last_cycle_start = std::chrono::steady_clock::now();
   static int hvp_cycle_id = 0;
-  HVP_EVENT_CYCLE_MARK(++hvp_cycle_id, woken_early);
+  ++hvp_cycle_id;
+  // Default: tick the cycle id (so spans/instants carry it) WITHOUT writing a
+  // CYCLE_MARK event — at CYCLE_TIME=0 the spinning loop otherwise floods the
+  // trace with millions of idle marks (3M marks / 600MB per rank observed in
+  // an armed-bypass run). HOROVOD_PROFILE_IDLE_CYCLES=1 restores full marks
+  // for loop-cadence studies.
+  if (HorovodProfile::Enabled()) {
+    static const bool hvp_idle_cycles =
+        std::getenv("HOROVOD_PROFILE_IDLE_CYCLES") != nullptr;
+    if (hvp_idle_cycles) {
+      HVP_EVENT_CYCLE_MARK(hvp_cycle_id, woken_early);
+    } else {
+      HorovodProfile::Get().SetCycleId(hvp_cycle_id);
+    }
+  }
 
   if (state.mark_cycles_in_timeline) {
     // Mark start of the new cycle.

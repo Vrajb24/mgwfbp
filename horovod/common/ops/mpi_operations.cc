@@ -17,6 +17,9 @@
 
 #include "mpi_operations.h"
 
+#include "../mgwfbp_config.h"
+#include "../profile.h"
+
 namespace horovod {
 namespace common {
 
@@ -57,9 +60,27 @@ Status MPIAllreduce::Execute(std::vector<TensorTableEntry>& entries, const Respo
   size_t buffer_len;
   int64_t num_elements = NumElements(entries);
 
+  // HVP per-group instrumentation: group id from the MG-WFBP config (-1 when
+  // disabled/ungrouped), payload bytes across the fused entries. The ARRIVAL
+  // instant is stamped at Execute entry — BEFORE the fusion memcpy — so the
+  // cross-rank arrival spread reflects compute/gating skew, not memcpy skew.
+  int hvp_gid = -1;
+  long long hvp_bytes = 0;
+  if (HorovodProfile::Enabled()) {
+    auto& hvp_cfg = MGWFBPConfig::GetInstance();
+    if (hvp_cfg.IsEnabled()) {
+      hvp_gid = hvp_cfg.GetGroupId(first_entry.tensor_name);
+    }
+    for (auto& e : entries) {
+      hvp_bytes += e.tensor->size();
+    }
+    HVP_EVENT_ARRIVAL(hvp_gid, hvp_bytes, (int)entries.size());
+  }
+
   // Copy memory into the fusion buffer.
   auto& timeline = global_state_->timeline;
   if (entries.size() > 1) {
+    HVP_SCOPED_GROUP_OP(MEMCPY_IN, hvp_gid, hvp_bytes, (int)entries.size());
     timeline.ActivityStartAll(entries, MEMCPY_IN_FUSION_BUFFER);
     MemcpyInFusionBuffer(entries, fused_input_data, buffer_data, buffer_len);
     timeline.ActivityEndAll(entries);
@@ -76,18 +97,21 @@ Status MPIAllreduce::Execute(std::vector<TensorTableEntry>& entries, const Respo
   }
 
   // Do allreduce.
-  timeline.ActivityStartAll(entries, MPI_ALLREDUCE);
-  const void* sendbuf = entries.size() > 1 || fused_input_data == buffer_data
-                        ? MPI_IN_PLACE : fused_input_data;
-  int op =
-      MPI_Allreduce(sendbuf, buffer_data, (int)num_elements,
-                    mpi_context.GetMPIDataType(first_entry.tensor),
-                    mpiOp,
-                    mpi_context.GetMPICommunicator(Communicator::GLOBAL));
-  if (op != MPI_SUCCESS) {
-    throw std::runtime_error("MPI_Allreduce failed, see MPI output for details.");
+  {
+    HVP_SCOPED_GROUP_OP(MPI_AR, hvp_gid, hvp_bytes, (int)entries.size());
+    timeline.ActivityStartAll(entries, MPI_ALLREDUCE);
+    const void* sendbuf = entries.size() > 1 || fused_input_data == buffer_data
+                          ? MPI_IN_PLACE : fused_input_data;
+    int op =
+        MPI_Allreduce(sendbuf, buffer_data, (int)num_elements,
+                      mpi_context.GetMPIDataType(first_entry.tensor),
+                      mpiOp,
+                      mpi_context.GetMPICommunicator(Communicator::GLOBAL));
+    if (op != MPI_SUCCESS) {
+      throw std::runtime_error("MPI_Allreduce failed, see MPI output for details.");
+    }
+    timeline.ActivityEndAll(entries);
   }
-  timeline.ActivityEndAll(entries);
 
   if (postscale_factor != 1.0) {
     // Execute postscaling op
@@ -96,6 +120,7 @@ Status MPIAllreduce::Execute(std::vector<TensorTableEntry>& entries, const Respo
 
   // Copy memory out of the fusion buffer.
   if (entries.size() > 1) {
+    HVP_SCOPED_GROUP_OP(MEMCPY_OUT, hvp_gid, hvp_bytes, (int)entries.size());
     timeline.ActivityStartAll(entries, MEMCPY_OUT_FUSION_BUFFER);
     MemcpyOutFusionBuffer(buffer_data, entries);
     timeline.ActivityEndAll(entries);

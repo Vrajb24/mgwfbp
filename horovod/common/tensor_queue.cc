@@ -51,11 +51,26 @@ int TensorQueue::GetMGWFBPTimeoutSeconds() {
   return 10;
 }
 
-void TensorQueue::ReleaseGroupMessages(int group_id) {
+void TensorQueue::ReleaseGroupMessages(int group_id, int reason) {
   // Caller MUST hold mutex_.
   auto it = held_messages_.find(group_id);
   if (it == held_messages_.end()) {
     return;
+  }
+
+  // HVP: how long this group sat in the gate (first tensor arrival ->
+  // release). Computed before held_timestamps_ is erased below. May be
+  // emitted from the main thread (hook-driven release) or the bg thread
+  // (timeout/finalize) — HVP's Enqueue is thread-safe and takes only its
+  // own queue mutex, so no lock-order issue with our mutex_.
+  if (HorovodProfile::Enabled()) {
+    long held_us = 0;
+    auto ts_it = held_timestamps_.find(group_id);
+    if (ts_it != held_timestamps_.end()) {
+      held_us = (long)std::chrono::duration_cast<std::chrono::microseconds>(
+          std::chrono::steady_clock::now() - ts_it->second).count();
+    }
+    HVP_EVENT_GATING_WAIT(group_id, held_us, reason);
   }
 
   LOG(DEBUG) << "MG-WFBP gate: Releasing group " << group_id
@@ -101,12 +116,25 @@ void TensorQueue::FlushTimedOutGroups(int timeout_seconds) {
                  << " after " << timeout_seconds << "s timeout"
                  << " (received " << received << "/" << expected << " tensors)";
 
-    ReleaseGroupMessages(group_id);
+    ReleaseGroupMessages(group_id, /*reason=*/2);
+    ++mgwfbp_flush_count_;
   }
 }
 
 void TensorQueue::FlushAllHeldMessages() {
   // Caller MUST hold mutex_.
+  if (HorovodProfile::Enabled()) {
+    auto now = std::chrono::steady_clock::now();
+    for (auto& pair : held_messages_) {
+      long held_us = 0;
+      auto ts_it = held_timestamps_.find(pair.first);
+      if (ts_it != held_timestamps_.end()) {
+        held_us = (long)std::chrono::duration_cast<std::chrono::microseconds>(
+            now - ts_it->second).count();
+      }
+      HVP_EVENT_GATING_WAIT(pair.first, held_us, /*reason=*/3);
+    }
+  }
   for (auto& pair : held_messages_) {
     for (auto& msg : pair.second) {
       message_queue_.push(std::move(msg));
@@ -324,6 +352,16 @@ void TensorQueue::PopMessagesFromQueue(
 
 void TensorQueue::FinalizeTensorQueue(const Status& status) {
   std::lock_guard<std::mutex> guard(mutex_);
+
+  // Surface silent grouping degradation: every timeout flush meant one
+  // group was reduced un-fused that iteration.
+  if (mgwfbp_flush_count_ > 0) {
+    LOG(WARNING) << "MG-WFBP gate: " << mgwfbp_flush_count_
+                 << " timeout force-flush(es) occurred during this run — "
+                    "grouping degraded on those iterations (config/tensor "
+                    "mismatch or abnormally slow steps; see GATING_WAIT "
+                    "reason=timeout events in HOROVOD_PROFILE output)";
+  }
 
   // Flush any held MG-WFBP messages so their callbacks can fire.
   if (!held_messages_.empty()) {

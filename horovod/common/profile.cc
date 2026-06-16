@@ -21,6 +21,20 @@ const char* StageName(ProfileStage s) {
     case ProfileStage::BUILD_RESPONSES: return "BUILD_RESPONSES";
     case ProfileStage::BCAST: return "BCAST";
     case ProfileStage::COLLECTIVE_DISPATCH: return "COLLECTIVE_DISPATCH";
+    case ProfileStage::MPI_AR: return "MPI_ALLREDUCE";
+    case ProfileStage::MEMCPY_IN: return "MEMCPY_IN";
+    case ProfileStage::MEMCPY_OUT: return "MEMCPY_OUT";
+    case ProfileStage::RESP_LIST: return "RESP_LIST";
+    case ProfileStage::SYNTH: return "SYNTH";
+  }
+  return "?";
+}
+
+const char* GatingReasonName(int r) {
+  switch (r) {
+    case 1: return "complete";
+    case 2: return "timeout";
+    case 3: return "finalize";
   }
   return "?";
 }
@@ -141,6 +155,15 @@ void HorovodProfile::RecordEnqueued(const std::string& tensor_name,
 
 void HorovodProfile::RecordPopped(const std::string& tensor_name,
                                   ProfileCacheState cache_state) {
+  // Default OFF (HOROVOD_PROFILE_POPPED=1 enables). On worker ranks at
+  // CYCLE_TIME=0, cache-replaced messages are re-popped EVERY cycle while
+  // awaiting cross-rank consensus -> per-tensor POPPED events flooded
+  // 1.7-3.4 GB/rank in a 5-batch np16 Param run (2026-06-10, job 750745);
+  // the merge tool discards them anyway. Gate added on Param, mirrored here.
+  static const bool popped_enabled =
+      std::getenv("HOROVOD_PROFILE_POPPED") != nullptr &&
+      std::getenv("HOROVOD_PROFILE_POPPED")[0] == '1';
+  if (!popped_enabled) return;
   ProfileEvent ev;
   ev.kind = ProfileEventKind::POPPED;
   ev.tensor_name = tensor_name;
@@ -168,6 +191,61 @@ void HorovodProfile::RecordCycleMark(int cycle_id, bool woken_early) {
   ev.kind = ProfileEventKind::CYCLE_MARK;
   ev.cycle_id = cycle_id;
   ev.woken_early = woken_early ? 1 : 0;
+  ev.ts_micros = TimeSinceStartMicros();
+  Enqueue(std::move(ev));
+}
+
+void HorovodProfile::RecordCacheCoord(bool work_cycle, long ts_start,
+                                      long dur_micros) {
+  if (!work_cycle) {
+    if (idle_cc_count_ == 0) idle_cc_first_ts_ = ts_start;
+    idle_cc_total_us_ += dur_micros;
+    ++idle_cc_count_;
+    if (idle_cc_count_ < 100000) return;  // backstop flush for long idle tails
+  }
+  if (idle_cc_count_ > 0) {
+    ProfileEvent roll;
+    roll.kind = ProfileEventKind::IDLE_ROLLUP;
+    roll.stage = ProfileStage::CACHE_COORD;
+    roll.cycle_id = CurrentCycleId();
+    roll.ts_micros = idle_cc_first_ts_;
+    roll.dur_micros = (long)idle_cc_total_us_;
+    roll.vote_count = (int)idle_cc_count_;  // rollup count
+    Enqueue(std::move(roll));
+    idle_cc_total_us_ = 0;
+    idle_cc_count_ = 0;
+  }
+  if (work_cycle) {
+    ProfileEvent ev;
+    ev.kind = ProfileEventKind::STAGE_SPAN;
+    ev.stage = ProfileStage::CACHE_COORD;
+    ev.cycle_id = CurrentCycleId();
+    ev.ts_micros = ts_start;
+    ev.dur_micros = dur_micros;
+    Enqueue(std::move(ev));
+  }
+}
+
+void HorovodProfile::RecordArrival(int group_id, long long bytes,
+                                   int n_tensors) {
+  ProfileEvent ev;
+  ev.kind = ProfileEventKind::ARRIVAL;
+  ev.group_id = group_id;
+  ev.bytes = bytes;
+  ev.n_tensors = n_tensors;
+  ev.cycle_id = CurrentCycleId();
+  ev.ts_micros = TimeSinceStartMicros();
+  Enqueue(std::move(ev));
+}
+
+void HorovodProfile::RecordGatingWait(int group_id, long held_micros,
+                                      int reason) {
+  ProfileEvent ev;
+  ev.kind = ProfileEventKind::GATING_WAIT;
+  ev.group_id = group_id;
+  ev.dur_micros = held_micros;
+  ev.reason = reason;
+  ev.cycle_id = CurrentCycleId();
   ev.ts_micros = TimeSinceStartMicros();
   Enqueue(std::move(ev));
 }
@@ -245,6 +323,44 @@ void HorovodProfile::WriteEvent(const ProfileEvent& ev) {
         << ",\"tid\":0,\"ts\":" << ev.ts_micros
         << ",\"args\":{\"cycle_id\":" << ev.cycle_id
         << ",\"woken_early\":" << ev.woken_early << "}}";
+      break;
+    }
+    case ProfileEventKind::GROUP_OP: {
+      o << "  {\"name\":\"" << StageName(ev.stage)
+        << "\",\"ph\":\"X\",\"pid\":" << rank_
+        << ",\"tid\":5,\"ts\":" << ev.ts_micros
+        << ",\"dur\":" << ev.dur_micros
+        << ",\"args\":{\"group_id\":" << ev.group_id
+        << ",\"bytes\":" << ev.bytes
+        << ",\"n_tensors\":" << ev.n_tensors
+        << ",\"cycle_id\":" << ev.cycle_id << "}}";
+      break;
+    }
+    case ProfileEventKind::ARRIVAL: {
+      o << "  {\"name\":\"ARRIVAL\",\"ph\":\"i\",\"pid\":" << rank_
+        << ",\"tid\":5,\"ts\":" << ev.ts_micros
+        << ",\"args\":{\"group_id\":" << ev.group_id
+        << ",\"bytes\":" << ev.bytes
+        << ",\"n_tensors\":" << ev.n_tensors
+        << ",\"cycle_id\":" << ev.cycle_id << "}}";
+      break;
+    }
+    case ProfileEventKind::IDLE_ROLLUP: {
+      o << "  {\"name\":\"" << StageName(ev.stage)
+        << "_IDLE\",\"ph\":\"i\",\"pid\":" << rank_
+        << ",\"tid\":3,\"ts\":" << ev.ts_micros
+        << ",\"args\":{\"count\":" << ev.vote_count
+        << ",\"total_us\":" << ev.dur_micros
+        << ",\"cycle_id\":" << ev.cycle_id << "}}";
+      break;
+    }
+    case ProfileEventKind::GATING_WAIT: {
+      o << "  {\"name\":\"GATING_WAIT\",\"ph\":\"i\",\"pid\":" << rank_
+        << ",\"tid\":6,\"ts\":" << ev.ts_micros
+        << ",\"args\":{\"group_id\":" << ev.group_id
+        << ",\"held_us\":" << ev.dur_micros
+        << ",\"reason\":\"" << GatingReasonName(ev.reason)
+        << "\",\"cycle_id\":" << ev.cycle_id << "}}";
       break;
     }
     case ProfileEventKind::PROFILE_ORIGIN:

@@ -76,6 +76,21 @@ void Controller::Initialize() {
     auto& mgwfbp_config = MGWFBPConfig::GetInstance();
     if (mgwfbp_config.LoadConfig(mgwfbp_config_path)) {
       LOG(INFO) << "MG-WFBP: Enabled with config from " << mgwfbp_config_path;
+      // Known footgun: HOROVOD_FUSION_THRESHOLD=0 (per-tensor measurement
+      // mode) combined with MG-WFBP fused groups segfaults later in
+      // MemcpyInFusionBuffer — fused responses need a real fusion buffer.
+      // Fail fast with an actionable message instead. (The parse below
+      // mirrors how operations.cc interprets the variable.)
+      const char* fusion_env = std::getenv("HOROVOD_FUSION_THRESHOLD");
+      if (fusion_env != nullptr && std::strtol(fusion_env, nullptr, 10) == 0) {
+        LOG(ERROR) << "MG-WFBP: HOROVOD_FUSION_THRESHOLD=" << fusion_env
+                   << " is incompatible with an active MG-WFBP config "
+                      "(fused groups need the default fusion buffer; this "
+                      "combination segfaults in MemcpyInFusionBuffer). "
+                      "Unset HOROVOD_FUSION_THRESHOLD for MG-WFBP runs, or "
+                      "unset HOROVOD_MGWFBP_CONFIG for measurement runs.";
+        std::exit(1);
+      }
     } else {
       LOG(WARNING) << "MG-WFBP: Failed to load config from " << mgwfbp_config_path
                    << ", using default fusion";
@@ -93,6 +108,11 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
                                              ProcessSet& process_set) {
   assert(IsInitialized());
 
+  // HVP envelope for the whole response-list generation (negotiation included).
+  // RAII so every early return (armed bypass, empty cache fast path, normal
+  // exit) is covered. The bypass SYNTH span nests inside this one.
+  HVP_SCOPED_STAGE(RESP_LIST);
+
   // Update cache capacity if autotuning is active.
   if (parameter_manager_.IsAutoTuning()) {
     response_cache_.set_capacity((int)parameter_manager_.CacheEnabled() *
@@ -109,17 +129,37 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
   std::deque<Request> message_queue_tmp;
   tensor_queue_.PopMessagesFromQueue(message_queue_tmp);
 
+  // Suppress the RESP_LIST span on idle cycles (no popped work). At
+  // CYCLE_TIME=0 the bg thread spins and idle cycles dominate event volume
+  // while carrying no information the SLEEP/CYCLE_MARK events don't already.
+  _hvp_scope_RESP_LIST.KeepOnlyIf(!message_queue_tmp.empty());
+
   // MG-WFBP static-schedule fast path. Once armed, always takes this
   // path unconditionally so all ranks remain symmetric (no fall-through
   // to coordinated path would mix tag-14 negotiation MPI calls on some
-  // ranks with data MPI_Allreduce on others). Replay is iteration-
-  // aligned: SynthesizeIfReady accumulates popped group_ids and only
-  // emits responses when a full iteration's worth has been seen, so
-  // every rank emits the same 62 allreduces in the same order, with
-  // wall-clock skew absorbed by MPI's blocking semantics.
+  // ranks with data MPI_Allreduce on others). SynthesizeIfReady emits
+  // one recorded response per first-seen group_id in pop order; group
+  // completion order is deterministic across ranks (sequential autograd
+  // hooks), so every rank issues the same allreduces in the same program
+  // order, with wall-clock skew absorbed by MPI's blocking semantics.
   auto& mgwfbp_sched = MGWFBPStaticSchedule::GetInstance();
   if (mgwfbp_sched.IsArmed()) {
-    return mgwfbp_sched.SynthesizeIfReady(message_queue_tmp);
+    ResponseList armed_list;
+    {
+      // The bypass counterpart of response-list generation.
+      HVP_SCOPED_STAGE(SYNTH);
+      _hvp_scope_SYNTH.KeepOnlyIf(!message_queue_tmp.empty());
+      armed_list = mgwfbp_sched.SynthesizeIfReady(message_queue_tmp);
+    }
+    // Propagate the driver's shutdown request. Without this the armed path
+    // never sets shutdown on its ResponseList, RunLoopOnce loops forever and
+    // every clean exit hangs until an external SIGTERM. Rank-local exit is
+    // safe: by shutdown time the driver has synchronized on all outstanding
+    // handles, so no collectives are in flight.
+    if (this_process_requested_shutdown) {
+      armed_list.set_shutdown(true);
+    }
+    return armed_list;
   }
   if (mgwfbp_sched.IsWarmupActive()) {
     mgwfbp_sched.ObserveWarmupCycle(message_queue_tmp);
@@ -199,8 +239,18 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
     // a shutdown. This function removes any invalid cache entries, if they
     // exist.
     {
-      HVP_SCOPED_STAGE(CACHE_COORD);
+      // CACHE_COORD runs every cycle (idle or not). Record work-cycle spans
+      // individually; aggregate idle-cycle ones into CACHE_COORD_IDLE rollups
+      // (see HorovodProfile::RecordCacheCoord) to keep trace volume sane at
+      // CYCLE_TIME=0.
+      const bool hvp_on = HorovodProfile::Enabled();
+      long hvp_t0 = hvp_on ? HorovodProfile::Get().TimeSinceStartMicros() : 0;
       CoordinateCacheAndState(cache_coordinator);
+      if (hvp_on) {
+        long hvp_dur = HorovodProfile::Get().TimeSinceStartMicros() - hvp_t0;
+        HorovodProfile::Get().RecordCacheCoord(!message_queue_tmp.empty(),
+                                               hvp_t0, hvp_dur);
+      }
     }
     // Remove uncommon cached tensors from queue and replace to state
     // queue for next cycle. Skip adding common cached tensors to
@@ -380,18 +430,29 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
       // them together efficiently. We process ALL ready tensors to avoid deadlock.
       auto& mgwfbp_config = MGWFBPConfig::GetInstance();
       if (mgwfbp_config.IsEnabled() && !ready_to_reduce.empty()) {
-        // Sort by MG-WFBP group_id (tensors not in config get group_id -1)
-        std::stable_sort(ready_to_reduce.begin(), ready_to_reduce.end(),
-          [&mgwfbp_config, this](const std::string& a, const std::string& b) {
-            std::string norm_a = NormalizeTensorName(a);
-            std::string norm_b = NormalizeTensorName(b);
-            int group_a = mgwfbp_config.GetGroupId(norm_a);
-            int group_b = mgwfbp_config.GetGroupId(norm_b);
+        // Sort by MG-WFBP group_id (tensors not in config get group_id -1).
+        // Decorate-sort-undecorate: one GetGroupId per tensor instead of two
+        // string normalizations + lookups per comparison — the old comparator
+        // cost O(n log n) heap allocations per negotiated cycle on the bg
+        // thread. (GetGroupId resolves prefixed names directly; the config
+        // pre-inserts "allreduce." aliases at load.)
+        std::vector<std::pair<int, std::string>> keyed;
+        keyed.reserve(ready_to_reduce.size());
+        for (auto& name : ready_to_reduce) {
+          keyed.emplace_back(mgwfbp_config.GetGroupId(name), std::move(name));
+        }
+        std::stable_sort(keyed.begin(), keyed.end(),
+          [](const std::pair<int, std::string>& a,
+             const std::pair<int, std::string>& b) {
             // Sort by group_id; -1 (non-MGWFBP) goes last
-            if (group_a < 0 && group_b >= 0) return false;
-            if (group_a >= 0 && group_b < 0) return true;
-            return group_a < group_b;
+            if (a.first < 0 && b.first >= 0) return false;
+            if (a.first >= 0 && b.first < 0) return true;
+            return a.first < b.first;
           });
+        ready_to_reduce.clear();
+        for (auto& kv : keyed) {
+          ready_to_reduce.push_back(std::move(kv.second));
+        }
 
         LOG(TRACE) << "MG-WFBP: Sorted " << ready_to_reduce.size()
                    << " tensors by group_id for optimal fusion";
@@ -1050,6 +1111,12 @@ void Controller::FuseResponses(std::deque<Response>& responses,
             ((tensor_size + BATCHED_D2D_PADDING - 1) / BATCHED_D2D_PADDING);
       }
 #endif // HAVE_CUDA || HAVE_ROCM
+      // MG-WFBP: the accumulating response's group id is invariant across
+      // the whole inner fusion loop — resolve it once, not per candidate.
+      auto& mgwfbp_cfg = MGWFBPConfig::GetInstance();
+      const bool mgwfbp_on = mgwfbp_cfg.IsEnabled();
+      const int current_gid =
+          mgwfbp_on ? mgwfbp_cfg.GetGroupId(response.tensor_names()[0]) : -1;
       std::deque<Response> skipped_responses;
       int64_t skipped_size = 0;
       while (!responses.empty()) {
@@ -1082,14 +1149,17 @@ void Controller::FuseResponses(std::deque<Response>& responses,
         // Determine if fusion should happen
         bool should_fuse = false;
         if (basic_compat) {
-          auto& mgwfbp_config = MGWFBPConfig::GetInstance();
-          if (mgwfbp_config.IsEnabled()) {
-            // MG-WFBP MODE: Fuse only if tensors are in the same group
-            const std::string& current_tensor = response.tensor_names()[0];
-            const std::string& new_tensor = new_response.tensor_names()[0];
-            should_fuse = mgwfbp_config.SameGroup(current_tensor, new_tensor);
-            LOG(TRACE) << "MG-WFBP: " << current_tensor << " + " << new_tensor
-                       << " -> " << (should_fuse ? "FUSE" : "NO FUSE");
+          if (mgwfbp_on) {
+            // MG-WFBP MODE: fuse only within the same group. Same semantics
+            // as SameGroup(current, new) but with the current gid hoisted
+            // out of the loop (one lookup per candidate instead of two).
+            should_fuse =
+                current_gid >= 0 &&
+                current_gid ==
+                    mgwfbp_cfg.GetGroupId(new_response.tensor_names()[0]);
+            LOG(TRACE) << "MG-WFBP: gid " << current_gid << " + "
+                       << new_response.tensor_names()[0] << " -> "
+                       << (should_fuse ? "FUSE" : "NO FUSE");
           } else {
             // DEFAULT MODE: Original Horovod threshold-based fusion
             should_fuse = tensor_size + new_tensor_size <= TensorFusionThresholdBytes();
@@ -1113,8 +1183,7 @@ void Controller::FuseResponses(std::deque<Response>& responses,
 
           // MG-WFBP: Disable lookahead when MG-WFBP is enabled to maintain
           // strict grouping order for optimal communication overlap.
-          auto& mgwfbp_config_lookahead = MGWFBPConfig::GetInstance();
-          if (mgwfbp_config_lookahead.IsEnabled()) {
+          if (mgwfbp_on) {
             // In MG-WFBP mode, don't look ahead - maintain strict order
             break;
           }

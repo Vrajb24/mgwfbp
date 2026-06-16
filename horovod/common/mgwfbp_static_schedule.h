@@ -7,16 +7,15 @@
 // "armed" and subsequent cycles bypass CoordinateCacheAndState + rank-0
 // negotiation entirely.
 //
-// Per-cycle replay is unsafe because pop timing is non-deterministic
-// across ranks (the polling thread races against the queue gate's per-
-// group atomic releases, and adjacent groups can flip in completion
-// order due to CPU scheduling jitter). So we replay at ITERATION
-// granularity instead: each rank accumulates popped group_ids across
-// armed cycles and only emits responses when it has seen all groups in
-// the schedule. At that point it emits ALL recorded responses in
-// ascending group_id order. Every rank emits the same 62 allreduces in
-// the same order; cross-rank wall-clock skew is absorbed by MPI's
-// blocking semantics on each MPI_Allreduce.
+// Armed replay emits PER CYCLE in queue-pop order: one recorded response
+// per first-seen group_id among the popped requests. This is safe because
+// group COMPLETION ORDER is deterministic across ranks — gradient hooks
+// fire sequentially in autograd graph order, so the gate releases groups
+// in the same order on every rank even though per-cycle pop TIMING races
+// (one rank may pop two groups in one cycle where another takes two
+// cycles). The concatenated emission sequence — the MPI program order —
+// is therefore identical on all ranks, and cross-rank wall-clock skew is
+// absorbed by MPI's blocking semantics on each MPI_Allreduce.
 //
 // Arming is also iteration-aligned: warmup ends only when both the cycle
 // counter has hit the target AND a clean iteration boundary has been
@@ -67,20 +66,21 @@ public:
 
   // Called from the warmup path. Increments cycles-seen counter and
   // updates wants_to_arm_ if rank-local readiness conditions are met
-  // (cycle target hit AND >= 1 full iteration observed AND this cycle
-  // just completed an iteration). Does NOT arm directly — the
-  // controller does a cross-rank AND of wants_to_arm_ each warmup cycle
-  // and calls SetArmed() when every rank votes yes.
+  // (cycle target hit AND >= 1 full iteration observed AND the recorded
+  // schedule covers every config group). Does NOT arm directly — the
+  // controller does a cross-rank AND of wants_to_arm_ && ends_iter each
+  // warmup cycle and calls SetArmed() when every rank votes yes.
   void EndWarmupCycle();
 
   // Returns the rank-local readiness flag set by EndWarmupCycle. Read
   // by the controller to feed into the cross-rank arm-vote allreduce.
   bool WantsToArm() const;
 
-  // Returns true iff `responses` contains the schedule's minimum
-  // group_id — i.e. this cycle's response_list emits the iteration's
-  // last allreduce. Since coordinated-path response_list is broadcast
-  // from rank 0, this signal fires synchronously on every rank.
+  // Returns true iff `responses` contains the schedule's MAXIMUM
+  // group_id — the earliest-forward layers, whose gradients arrive LAST
+  // in backward, i.e. the iteration's final allreduce. Since the
+  // coordinated-path response_list is broadcast from rank 0, this signal
+  // fires synchronously on every rank.
   bool ResponseListEndsIter(const std::vector<Response>& responses) const;
 
   // Called by the controller when the cross-rank AND of wants_to_arm_
@@ -88,11 +88,11 @@ public:
   // times if controller logic ever re-fires.
   void SetArmed();
 
-  // Called from the armed path at the TOP of ComputeResponseList. Adds
-  // popped group_ids to armed_seen_; if armed_seen_ now covers all
-  // groups in the schedule, emits ALL recorded responses in ascending
-  // group_id order and clears armed_seen_. Otherwise returns an empty
-  // ResponseList (no MPI calls fire this cycle).
+  // Called from the armed path at the TOP of ComputeResponseList. Emits
+  // one recorded response per FIRST-SEEN group_id among the popped
+  // requests, in pop order (= deterministic completion order; see the
+  // file header). Unmapped tensors are dropped with a warning. Returns
+  // an empty ResponseList when nothing was popped.
   ResponseList SynthesizeIfReady(const std::deque<Request>& popped);
 
   // Test/debug accessors.
@@ -109,12 +109,11 @@ private:
   int warmup_target_ = 50;
   int warmup_cycles_seen_ = 0;
   int warmup_complete_iters_ = 0;
-  bool just_completed_iter_ = false;  // set by ObserveWarmupCycle, consumed by EndWarmupCycle
-  bool wants_to_arm_ = false;         // rank-local readiness; cross-rank AND of this drives arming
+  bool wants_to_arm_ = false;  // rank-local readiness; cross-rank AND drives arming
+  long long unmapped_total_ = 0;  // armed-mode tensors dropped (no group_id)
 
   std::unordered_map<int, Response> schedule_;  // group_id -> recorded fused response
   std::unordered_set<int> warmup_seen_;         // group_ids seen since last warmup iter boundary
-  std::unordered_set<int> armed_seen_;          // group_ids seen since last armed emit
   mutable std::mutex mutex_;
 };
 

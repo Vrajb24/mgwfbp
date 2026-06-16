@@ -94,6 +94,10 @@ protected:
   // Used for timeout-based safety flush of incomplete groups.
   std::unordered_map<int, std::chrono::steady_clock::time_point> held_timestamps_;
 
+  // Count of timeout force-flushes this run (surfaced at finalize — a
+  // nonzero count means grouping silently degraded on those iterations).
+  int mgwfbp_flush_count_ = 0;
+
 private:
   // Normalize tensor name by stripping "allreduce." prefix if present.
   // Used to match queue names (e.g. "allreduce.fc.weight") against config
@@ -101,8 +105,9 @@ private:
   static std::string NormalizeTensorName(const std::string& name);
 
   // Release all held messages for a completed group into message_queue_.
-  // Caller MUST hold mutex_.
-  void ReleaseGroupMessages(int group_id);
+  // Caller MUST hold mutex_. `reason` feeds the HVP GATING_WAIT event:
+  // 1 = group complete, 2 = timeout flush, 3 = finalize flush.
+  void ReleaseGroupMessages(int group_id, int reason = 1);
 
   // Flush all held messages for groups that have been waiting longer than
   // the timeout. Caller MUST hold mutex_.

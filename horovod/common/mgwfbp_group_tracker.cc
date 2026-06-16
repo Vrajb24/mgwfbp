@@ -17,6 +17,7 @@
 #include "logging.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace horovod {
 namespace common {
@@ -46,6 +47,19 @@ bool MGWFBPGroupTracker::Initialize() {
 
     if (!config_->IsEnabled()) {
         LOG(DEBUG) << "MG-WFBP GroupTracker: Config not enabled, tracking disabled";
+        enabled_.store(false);
+        return false;
+    }
+
+    // The tracker's only live consumer is WaitForGroupComplete — the
+    // early-wake CV used when the bg loop actually sleeps (cycle_time > 0).
+    // At HOROVOD_CYCLE_TIME<=0 (this project's standard) that path never
+    // runs, so tracking would only add a mutex+insert per tensor on the
+    // main-thread enqueue path. Stay disabled in that case.
+    const char* cycle_env = std::getenv("HOROVOD_CYCLE_TIME");
+    if (cycle_env != nullptr && std::strtod(cycle_env, nullptr) <= 0.0) {
+        LOG(INFO) << "MG-WFBP GroupTracker: disabled (HOROVOD_CYCLE_TIME<=0; "
+                     "the early-wake CV is unused without a cycle sleep)";
         enabled_.store(false);
         return false;
     }

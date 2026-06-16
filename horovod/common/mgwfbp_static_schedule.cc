@@ -66,7 +66,6 @@ void MGWFBPStaticSchedule::ObserveWarmupCycle(const std::deque<Request>& popped)
   if (popped.empty()) return;
   auto& cfg = MGWFBPConfig::GetInstance();
   std::lock_guard<std::mutex> lock(mutex_);
-  just_completed_iter_ = false;
   for (const auto& req : popped) {
     int g = cfg.GetGroupId(req.tensor_name());
     if (g < 0) continue;
@@ -82,7 +81,6 @@ void MGWFBPStaticSchedule::ObserveWarmupCycle(const std::deque<Request>& popped)
       static_cast<int>(warmup_seen_.size()) >= target_groups) {
     ++warmup_complete_iters_;
     warmup_seen_.clear();
-    just_completed_iter_ = true;
   }
 }
 
@@ -91,13 +89,19 @@ void MGWFBPStaticSchedule::EndWarmupCycle() {
   if (armed_.load(std::memory_order_acquire)) return;
   ++warmup_cycles_seen_;
   // Set rank-local readiness when (a) cycle target hit, AND (b) at
-  // least one full warmup iteration observed. The just_completed_iter_
-  // requirement is dropped: arming happens after a cross-rank AND, so
-  // the actual arm point is when the SLOWEST rank votes yes — which
-  // synchronises all ranks at one global cycle, regardless of which
-  // local cycle each rank's iteration boundary fell on.
+  // least one full warmup iteration observed, AND (c) the recorded
+  // schedule covers EVERY group in the config. Condition (c) is critical:
+  // if the coordinated path's response_list emitted Responses for fewer
+  // distinct group_ids than the config defines (e.g. coarse DP grouping
+  // where multiple groups land in one cycle), schedule_.size() can be
+  // less than GetNumGroups() at the moment iter 1 completes. Arming
+  // there would leave SynthesizeIfReady unable to replay the unrecorded
+  // groups and the run would hang.
+  int target_groups = MGWFBPConfig::GetInstance().GetNumGroups();
+  bool schedule_complete = (target_groups <= 0) ||
+      (static_cast<int>(schedule_.size()) >= target_groups);
   if (!wants_to_arm_ && warmup_cycles_seen_ >= warmup_target_ &&
-      warmup_complete_iters_ >= 1) {
+      warmup_complete_iters_ >= 1 && schedule_complete) {
     wants_to_arm_ = true;
   }
 }
@@ -135,7 +139,6 @@ void MGWFBPStaticSchedule::SetArmed() {
   std::lock_guard<std::mutex> lock(mutex_);
   if (armed_.load(std::memory_order_acquire)) return;
   armed_.store(true, std::memory_order_release);
-  armed_seen_.clear();
   LOG(INFO) << "MG-WFBP static schedule: ARMED (cross-rank sync) after "
             << warmup_cycles_seen_ << " cycles, "
             << warmup_complete_iters_ << " warmup iterations observed, "
@@ -188,8 +191,11 @@ ResponseList MGWFBPStaticSchedule::SynthesizeIfReady(
     rl.add_response(it->second);
   }
   if (unmapped > 0) {
+    unmapped_total_ += unmapped;
     LOG(WARNING) << "MG-WFBP static schedule: " << unmapped
-                 << " popped tensors have no group_id; dropped";
+                 << " popped tensors have no group_id; dropped ("
+                 << unmapped_total_ << " total this run — their Python "
+                 << "handles will never complete)";
   }
   return rl;
 }

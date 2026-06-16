@@ -117,6 +117,21 @@ bool MGWFBPConfig::ParseJsonConfig(const std::string& content) {
         return false;
     }
 
+    // Pre-insert the "allreduce."-prefixed alias for every tensor so the hot
+    // paths (sort comparator, SameGroup, gating) resolve GetGroupId with ONE
+    // hash lookup and ZERO string allocations regardless of which form the
+    // caller holds.
+    {
+        std::vector<std::pair<std::string, int>> prefixed;
+        prefixed.reserve(tensor_to_group_.size());
+        for (const auto& kv : tensor_to_group_) {
+            prefixed.emplace_back("allreduce." + kv.first, kv.second);
+        }
+        for (auto& kv : prefixed) {
+            tensor_to_group_.emplace(std::move(kv.first), kv.second);
+        }
+    }
+
     // Parse groups array for detailed group information
     // Format: "groups": [ { "group_id": 0, "tensor_names": [...], ... }, ... ]
     groups_.clear();
@@ -169,6 +184,46 @@ bool MGWFBPConfig::ParseJsonConfig(const std::string& content) {
                 pos = obj_end;
                 current_group++;
             }
+        }
+    }
+
+    // Cross-validate: every group's declared num_tensors must equal the
+    // number of tensors mapping to it in tensor_to_group. A mismatch means
+    // the gate can never complete that group (10s timeout flushes every
+    // iteration) or releases it early — surface it at load, loudly.
+    {
+        std::vector<int> counted(num_groups_, 0);
+        int out_of_range = 0;
+        for (const auto& kv : tensor_to_group_) {
+            // Skip the "allreduce."-prefixed aliases added above.
+            if (kv.first.compare(0, 10, "allreduce.") == 0) continue;
+            if (kv.second >= 0 && kv.second < num_groups_) {
+                counted[kv.second]++;
+            } else {
+                ++out_of_range;
+            }
+        }
+        int mismatches = 0;
+        for (int g = 0; g < num_groups_; ++g) {
+            if (groups_[g].num_tensors != counted[g]) {
+                if (mismatches < 5) {
+                    LOG(WARNING) << "MG-WFBP: config mismatch — group " << g
+                                 << " declares num_tensors=" << groups_[g].num_tensors
+                                 << " but tensor_to_group maps " << counted[g]
+                                 << " tensors to it";
+                }
+                ++mismatches;
+            }
+        }
+        if (out_of_range > 0) {
+            LOG(WARNING) << "MG-WFBP: " << out_of_range
+                         << " tensors map to out-of-range group ids";
+        }
+        if (mismatches > 0) {
+            LOG(WARNING) << "MG-WFBP: " << mismatches << "/" << num_groups_
+                         << " groups have inconsistent tensor counts — the "
+                            "group gate WILL misbehave (timeout flushes or "
+                            "early release). Regenerate the config.";
         }
     }
 

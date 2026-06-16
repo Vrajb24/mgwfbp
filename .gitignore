@@ -20,4 +20,12 @@ horovod/tensorflow/mpi_lib.so
 horovod/torch/test_cuda/
 lightning_logs
 
+# MG-WFBP fork — local build artifacts / accidental files (not source)
+build_direct/
+horovod/horovod/
+third_party/compatible17_gloo/
+*.backup_*
+/echo
+Done:*
+
 
