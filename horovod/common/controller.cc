@@ -29,7 +29,6 @@
 #include "mgwfbp_config.h"
 #include "mgwfbp_static_schedule.h"
 #include "operations.h"
-#include "profile.h"
 
 #if HAVE_CUDA
 #include "ops/cuda/cuda_kernels.h"
@@ -108,11 +107,6 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
                                              ProcessSet& process_set) {
   assert(IsInitialized());
 
-  // HVP envelope for the whole response-list generation (negotiation included).
-  // RAII so every early return (armed bypass, empty cache fast path, normal
-  // exit) is covered. The bypass SYNTH span nests inside this one.
-  HVP_SCOPED_STAGE(RESP_LIST);
-
   // Update cache capacity if autotuning is active.
   if (parameter_manager_.IsAutoTuning()) {
     response_cache_.set_capacity((int)parameter_manager_.CacheEnabled() *
@@ -129,11 +123,6 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
   std::deque<Request> message_queue_tmp;
   tensor_queue_.PopMessagesFromQueue(message_queue_tmp);
 
-  // Suppress the RESP_LIST span on idle cycles (no popped work). At
-  // CYCLE_TIME=0 the bg thread spins and idle cycles dominate event volume
-  // while carrying no information the SLEEP/CYCLE_MARK events don't already.
-  _hvp_scope_RESP_LIST.KeepOnlyIf(!message_queue_tmp.empty());
-
   // MG-WFBP static-schedule fast path. Once armed, always takes this
   // path unconditionally so all ranks remain symmetric (no fall-through
   // to coordinated path would mix tag-14 negotiation MPI calls on some
@@ -144,13 +133,7 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
   // order, with wall-clock skew absorbed by MPI's blocking semantics.
   auto& mgwfbp_sched = MGWFBPStaticSchedule::GetInstance();
   if (mgwfbp_sched.IsArmed()) {
-    ResponseList armed_list;
-    {
-      // The bypass counterpart of response-list generation.
-      HVP_SCOPED_STAGE(SYNTH);
-      _hvp_scope_SYNTH.KeepOnlyIf(!message_queue_tmp.empty());
-      armed_list = mgwfbp_sched.SynthesizeIfReady(message_queue_tmp);
-    }
+    ResponseList armed_list = mgwfbp_sched.SynthesizeIfReady(message_queue_tmp);
     // Propagate the driver's shutdown request. Without this the armed path
     // never sets shutdown on its ResponseList, RunLoopOnce loops forever and
     // every clean exit hangs until an external SIGTERM. Rank-local exit is
@@ -166,18 +149,15 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
   }
 
   for (auto& message : message_queue_tmp) {
-    ProfileCacheState pcs = ProfileCacheState::NA;
     if (message.request_type() == Request::JOIN) {
       process_set.joined = true;
       cache_coordinator.set_uncached_in_queue(true);
-      HVP_EVENT_POPPED(message.tensor_name(), pcs);
       continue;
     }
 
     // Never cache a barrier request, when all ranks return ready for this message, barrier will be released.
     if(message.request_type() == Request::BARRIER) {
       cache_coordinator.set_uncached_in_queue(true);
-      HVP_EVENT_POPPED(message.tensor_name(), pcs);
       continue;
     }
 
@@ -190,15 +170,11 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
 
         // Record initial time cached tensor is encountered in queue.
         stall_inspector_.RecordCachedTensorStart(message.tensor_name());
-        pcs = ProfileCacheState::HIT;
 
       } else {
         if (cache_ == ResponseCache::CacheState::INVALID) {
           uint32_t cache_bit = response_cache_.peek_cache_bit(message);
           cache_coordinator.record_invalid_bit(cache_bit);
-          pcs = ProfileCacheState::INVALID;
-        } else {
-          pcs = ProfileCacheState::MISS;
         }
         cache_coordinator.set_uncached_in_queue(true);
 
@@ -206,7 +182,6 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
         stall_inspector_.RemoveCachedTensor(message.tensor_name());
       }
     }
-    HVP_EVENT_POPPED(message.tensor_name(), pcs);
   }
 
   if (process_set.joined && response_cache_.capacity() > 0) {
@@ -238,20 +213,7 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
     // determine if any worker has uncached messages in queue or requests
     // a shutdown. This function removes any invalid cache entries, if they
     // exist.
-    {
-      // CACHE_COORD runs every cycle (idle or not). Record work-cycle spans
-      // individually; aggregate idle-cycle ones into CACHE_COORD_IDLE rollups
-      // (see HorovodProfile::RecordCacheCoord) to keep trace volume sane at
-      // CYCLE_TIME=0.
-      const bool hvp_on = HorovodProfile::Enabled();
-      long hvp_t0 = hvp_on ? HorovodProfile::Get().TimeSinceStartMicros() : 0;
-      CoordinateCacheAndState(cache_coordinator);
-      if (hvp_on) {
-        long hvp_dur = HorovodProfile::Get().TimeSinceStartMicros() - hvp_t0;
-        HorovodProfile::Get().RecordCacheCoord(!message_queue_tmp.empty(),
-                                               hvp_t0, hvp_dur);
-      }
-    }
+    CoordinateCacheAndState(cache_coordinator);
     // Remove uncommon cached tensors from queue and replace to state
     // queue for next cycle. Skip adding common cached tensors to
     // queue as they are handled separately.
@@ -378,10 +340,7 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
 
       // Receive ready tensors from other ranks
       std::vector<RequestList> ready_list;
-      {
-        HVP_SCOPED_STAGE(GATHER);
-        RecvReadyTensors(ready_to_reduce, ready_list);
-      }
+      RecvReadyTensors(ready_to_reduce, ready_list);
 
       // Process messages.
       for (int i = 1; i < size_; ++i) {
@@ -516,7 +475,6 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
       // choose which ones and in what order, and will notify the other ranks
       // before doing each reduction.
       {
-        HVP_SCOPED_STAGE(BUILD_RESPONSES);
         std::deque<Response> responses;
 
         if (response_cache_.capacity() > 0) {
@@ -561,7 +519,6 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
 
       // Broadcast final results to other ranks.
       {
-        HVP_SCOPED_STAGE(BCAST);
         SendFinalTensors(response_list);
       }
 
@@ -575,13 +532,11 @@ ResponseList Controller::ComputeResponseList(bool this_process_requested_shutdow
 
       // Send ready tensors to rank zero
       {
-        HVP_SCOPED_STAGE(GATHER);
         SendReadyTensors(message_list);
       }
 
       // Receive final tensors to be processed from rank zero
       {
-        HVP_SCOPED_STAGE(BCAST);
         RecvFinalTensors(response_list);
       }
     }
@@ -1348,8 +1303,6 @@ bool Controller::IncrementTensorCount(const Request& msg, int joined_size) {
 
   std::vector<Request>& messages = table_iter->second;
   int count = (int)messages.size();
-
-  HVP_EVENT_VOTE(name, msg.request_rank(), count);
 
   bool ready_to_reduce = count == (size_ - joined_size);
   if (ready_to_reduce) {

@@ -39,7 +39,6 @@
 #include "message.h"
 #include "mgwfbp_group_tracker.h"
 #include "nvtx_op_range.h"
-#include "profile.h"
 #include "ops/operation_manager.h"
 #include "parameter_manager.h"
 #include "timeline.h"
@@ -508,12 +507,6 @@ void BackgroundThreadLoop(HorovodGlobalState& state) {
   }
   state.timeline_controller.SetTimelineEnabled(should_enable_timeline);
 
-  // Initialize HorovodProfile (per-rank custom profiler). No-op when
-  // HOROVOD_PROFILE env var is unset.
-  HorovodProfile::Get().Initialize(
-      state.global_controller->GetRank(),
-      state.global_controller->GetSize());
-
   SetBoolFromEnv(HOROVOD_ELASTIC, state.elastic_enabled, true);
 
   ParseStallInspectorFromEnv(
@@ -819,14 +812,7 @@ bool RunLoopOnce(HorovodGlobalState& state) {
   // MG-WFBP optimization: wait on condition variable instead of fixed sleep
   // This allows processing to start as soon as a group completes
   auto& group_tracker = GetGlobalGroupTracker();
-  bool woken_early = false;
   {
-    HVP_SCOPED_STAGE(SLEEP);
-    // Only record the span when there is an actual sleep/wait: at
-    // HOROVOD_CYCLE_TIME=0 this branch never sleeps and the zero-length
-    // spans flood the trace (2.7M observed in one armed-bypass run).
-    _hvp_scope_SLEEP.KeepOnlyIf(
-        sleep_duration > std::chrono::steady_clock::duration::zero());
     if (group_tracker.IsEnabled() && sleep_duration > std::chrono::steady_clock::duration::zero()) {
       // Convert sleep duration to microseconds for WaitForGroupComplete
       int64_t sleep_us = std::chrono::duration_cast<std::chrono::microseconds>(sleep_duration).count();
@@ -834,7 +820,6 @@ bool RunLoopOnce(HorovodGlobalState& state) {
         int completed_group = group_tracker.WaitForGroupComplete(sleep_us);
         if (completed_group >= 0) {
           LOG(DEBUG) << "MG-WFBP: Group " << completed_group << " completed, waking up early";
-          woken_early = true;
         }
       }
     } else if (sleep_duration > std::chrono::steady_clock::duration::zero()) {
@@ -843,22 +828,6 @@ bool RunLoopOnce(HorovodGlobalState& state) {
     }
   }
   state.last_cycle_start = std::chrono::steady_clock::now();
-  static int hvp_cycle_id = 0;
-  ++hvp_cycle_id;
-  // Default: tick the cycle id (so spans/instants carry it) WITHOUT writing a
-  // CYCLE_MARK event — at CYCLE_TIME=0 the spinning loop otherwise floods the
-  // trace with millions of idle marks (3M marks / 600MB per rank observed in
-  // an armed-bypass run). HOROVOD_PROFILE_IDLE_CYCLES=1 restores full marks
-  // for loop-cadence studies.
-  if (HorovodProfile::Enabled()) {
-    static const bool hvp_idle_cycles =
-        std::getenv("HOROVOD_PROFILE_IDLE_CYCLES") != nullptr;
-    if (hvp_idle_cycles) {
-      HVP_EVENT_CYCLE_MARK(hvp_cycle_id, woken_early);
-    } else {
-      HorovodProfile::Get().SetCycleId(hvp_cycle_id);
-    }
-  }
 
   if (state.mark_cycles_in_timeline) {
     // Mark start of the new cycle.
@@ -930,7 +899,6 @@ bool RunLoopOnce(HorovodGlobalState& state) {
         LOG(TRACE, global_rank)
             << "Processing " << response.tensor_names().size() << " tensors";
         {
-          HVP_SCOPED_STAGE(COLLECTIVE_DISPATCH);
           PerformOperation(response, process_set);
         }
         LOG(TRACE, global_rank)
@@ -1163,7 +1131,6 @@ int horovod_comm_process_set(MPI_Comm comm) {
 void horovod_shutdown() {
   if (horovod_global.background_thread.joinable()) {
     horovod_global.timeline.Shutdown();
-    HorovodProfile::Get().Shutdown();
     horovod_global.shut_down = true;
     horovod_global.background_thread.join();
 

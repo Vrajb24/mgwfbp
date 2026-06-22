@@ -1,5 +1,7 @@
 # MG-WFBP / Static-Schedule Bypass — Horovod 0.28.1 fork
 
+> **⚠ UPDATE (2026-06-23): the custom "HVP" runtime profiler — `horovod/horovod/common/profile.{h,cc}`, the `HOROVOD_PROFILE` env var, the Python `ComputeRecorder` (`HVPROF_COMPUTE`) in `train_simple.py`, and the `hvprof_merge.py` merger — has been surgically REMOVED from the codebase and is being replaced by a coarse profiler ("PROF2"). Any HVP / `profile.{h,cc}` / `HVPROF_*` / `hvprof_merge` / `RESP_LIST`-span references below are HISTORICAL and no longer exist in the tree. Other components described here are unaffected.**
+
 A fork of Horovod with three communication-layer additions for distributed-training research,
 plus a low-overhead custom profiler. Upstream behavior is preserved unless the MG-WFBP env vars
 below are set. All modifications live in `horovod/common/` so the CMake build is unchanged.

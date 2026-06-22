@@ -105,8 +105,8 @@ private:
   static std::string NormalizeTensorName(const std::string& name);
 
   // Release all held messages for a completed group into message_queue_.
-  // Caller MUST hold mutex_. `reason` feeds the HVP GATING_WAIT event:
-  // 1 = group complete, 2 = timeout flush, 3 = finalize flush.
+  // Caller MUST hold mutex_. `reason`: 1 = group complete, 2 = timeout flush,
+  // 3 = finalize flush.
   void ReleaseGroupMessages(int group_id, int reason = 1);
 
   // Flush all held messages for groups that have been waiting longer than
