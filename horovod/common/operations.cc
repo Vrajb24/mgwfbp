@@ -41,6 +41,7 @@
 #include "nvtx_op_range.h"
 #include "ops/operation_manager.h"
 #include "parameter_manager.h"
+#include "simpleprof.h"
 #include "timeline.h"
 #include "utils/env_parser.h"
 
@@ -507,6 +508,8 @@ void BackgroundThreadLoop(HorovodGlobalState& state) {
   }
   state.timeline_controller.SetTimelineEnabled(should_enable_timeline);
 
+  SimpleProfInit(state.global_controller->GetRank());
+
   SetBoolFromEnv(HOROVOD_ELASTIC, state.elastic_enabled, true);
 
   ParseStallInspectorFromEnv(
@@ -863,11 +866,15 @@ bool RunLoopOnce(HorovodGlobalState& state) {
     if (!process_set.initialization_done) {
       continue;
     }
+    int64_t simpleprof_t = SimpleProfEnabled() ? SimpleProfNowNs() : 0;
     auto response_list =
         process_set.IsCurrentProcessIncluded()
             ? process_set.controller->ComputeResponseList(
                   this_process_requested_shutdown, state, process_set)
             : ResponseList();
+    if (SimpleProfEnabled() && !response_list.responses().empty()) {
+      SimpleProfRecordNegotiate(simpleprof_t, SimpleProfNowNs());
+    }
 
     if (process_set_id == 0) {
       state.mark_cycles_in_timeline =
@@ -1133,6 +1140,7 @@ void horovod_shutdown() {
     horovod_global.timeline.Shutdown();
     horovod_global.shut_down = true;
     horovod_global.background_thread.join();
+    SimpleProfDump();
 
     // Reset the initialization flag to allow restarting with horovod_init(...)
     horovod_global.initialize_flag.clear();
