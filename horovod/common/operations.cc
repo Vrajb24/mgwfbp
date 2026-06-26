@@ -38,6 +38,7 @@
 #include "logging.h"
 #include "message.h"
 #include "mgwfbp_group_tracker.h"
+#include "mgwfbp_static_schedule.h"
 #include "nvtx_op_range.h"
 #include "ops/operation_manager.h"
 #include "parameter_manager.h"
@@ -866,14 +867,27 @@ bool RunLoopOnce(HorovodGlobalState& state) {
     if (!process_set.initialization_done) {
       continue;
     }
-    int64_t simpleprof_t = SimpleProfEnabled() ? SimpleProfNowNs() : 0;
+    bool sp_enabled = SimpleProfEnabled();
+    int64_t simpleprof_t = sp_enabled ? SimpleProfNowNs() : 0;
+    // Capture the armed state BEFORE ComputeResponseList: the controller's armed
+    // branch (IsArmed early-return -> SynthesizeIfReady) keys off this same
+    // global, so it tells us whether THIS cycle's response_list was locally
+    // synthesized (armed, NO cross-rank coordination) or genuinely coordinated.
+    // Without this split simpleprof miscounts armed-path synthesis as
+    // "negotiation" and bypass looks like it never stops coordinating.
+    bool sp_armed =
+        sp_enabled && MGWFBPStaticSchedule::GetInstance().IsArmed();
     auto response_list =
         process_set.IsCurrentProcessIncluded()
             ? process_set.controller->ComputeResponseList(
                   this_process_requested_shutdown, state, process_set)
             : ResponseList();
-    if (SimpleProfEnabled() && !response_list.responses().empty()) {
-      SimpleProfRecordNegotiate(simpleprof_t, SimpleProfNowNs());
+    if (sp_enabled && !response_list.responses().empty()) {
+      if (sp_armed) {
+        SimpleProfRecordSynth(simpleprof_t, SimpleProfNowNs());
+      } else {
+        SimpleProfRecordNegotiate(simpleprof_t, SimpleProfNowNs());
+      }
     }
 
     if (process_set_id == 0) {

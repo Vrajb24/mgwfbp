@@ -19,8 +19,9 @@ namespace {
 bool g_enabled = false;
 int g_rank = -1;
 std::string g_path;
-std::vector<int64_t> g_start_ns;  // wall-clock start of each negotiation
+std::vector<int64_t> g_start_ns;  // wall-clock start of each response cycle
 std::vector<int64_t> g_dur_ns;    // its duration in ns
+std::vector<uint8_t> g_kind;      // 0 = coordinated negotiate, 1 = armed synth
 
 }  // namespace
 
@@ -44,6 +45,7 @@ void SimpleProfInit(int rank) {
   g_path = path.str();
   g_start_ns.reserve(4096);
   g_dur_ns.reserve(4096);
+  g_kind.reserve(4096);
 }
 
 void SimpleProfRecordNegotiate(int64_t start_ns, int64_t end_ns) {
@@ -52,6 +54,16 @@ void SimpleProfRecordNegotiate(int64_t start_ns, int64_t end_ns) {
   }
   g_start_ns.push_back(start_ns);
   g_dur_ns.push_back(end_ns - start_ns);
+  g_kind.push_back(0);  // coordinated negotiation
+}
+
+void SimpleProfRecordSynth(int64_t start_ns, int64_t end_ns) {
+  if (!g_enabled) {
+    return;
+  }
+  g_start_ns.push_back(start_ns);
+  g_dur_ns.push_back(end_ns - start_ns);
+  g_kind.push_back(1);  // armed static-schedule local replay (no coordination)
 }
 
 void SimpleProfDump() {
@@ -62,9 +74,10 @@ void SimpleProfDump() {
   if (!f.is_open()) {
     return;
   }
-  f << "start_ns,dur_ns\n";
+  f << "start_ns,dur_ns,kind\n";
   for (size_t i = 0; i < g_start_ns.size(); ++i) {
-    f << g_start_ns[i] << "," << g_dur_ns[i] << "\n";
+    f << g_start_ns[i] << "," << g_dur_ns[i] << ","
+      << (g_kind[i] == 1 ? "synth" : "negotiate") << "\n";
   }
 }
 
