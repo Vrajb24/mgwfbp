@@ -18,6 +18,7 @@
 #include "mpi_operations.h"
 
 #include "../mgwfbp_config.h"
+#include "../simpleprof.h"
 
 namespace horovod {
 namespace common {
@@ -82,11 +83,21 @@ Status MPIAllreduce::Execute(std::vector<TensorTableEntry>& entries, const Respo
     timeline.ActivityStartAll(entries, MPI_ALLREDUCE);
     const void* sendbuf = entries.size() > 1 || fused_input_data == buffer_data
                           ? MPI_IN_PLACE : fused_input_data;
+    int64_t sp_ar_t = SimpleProfEnabled() ? SimpleProfNowNs() : 0;
     int op =
         MPI_Allreduce(sendbuf, buffer_data, (int)num_elements,
                       mpi_context.GetMPIDataType(first_entry.tensor),
                       mpiOp,
                       mpi_context.GetMPICommunicator(Communicator::GLOBAL));
+    if (SimpleProfEnabled()) {
+      // Tag with the MG-WFBP group (or -1 when no config is loaded) so the
+      // allreduce span can be attributed per group/per layer offline.
+      auto& sp_cfg = MGWFBPConfig::GetInstance();
+      int sp_gid = sp_cfg.IsEnabled()
+                       ? sp_cfg.GetGroupId(first_entry.tensor_name) : -1;
+      SimpleProfRecordAllreduce(sp_ar_t, SimpleProfNowNs(), (int64_t)buffer_len,
+                                (int32_t)entries.size(), (int32_t)sp_gid);
+    }
     if (op != MPI_SUCCESS) {
       throw std::runtime_error("MPI_Allreduce failed, see MPI output for details.");
     }

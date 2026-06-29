@@ -23,6 +23,16 @@ std::vector<int64_t> g_start_ns;  // wall-clock start of each response cycle
 std::vector<int64_t> g_dur_ns;    // its duration in ns
 std::vector<uint8_t> g_kind;      // 0 = coordinated negotiate, 1 = armed synth
 
+// Allreduce lane (data movement). Recorded from the SAME bg thread, in
+// MPIAllreduce::Execute. Kept in a separate file so the negotiate schema is
+// unchanged. Single-writer, like the rest — no atomics.
+std::string g_ar_path;
+std::vector<int64_t> g_ar_start_ns;
+std::vector<int64_t> g_ar_dur_ns;
+std::vector<int64_t> g_ar_bytes;
+std::vector<int32_t> g_ar_n_tensors;
+std::vector<int32_t> g_ar_group_id;
+
 }  // namespace
 
 bool SimpleProfEnabled() { return g_enabled; }
@@ -46,6 +56,14 @@ void SimpleProfInit(int rank) {
   g_start_ns.reserve(4096);
   g_dur_ns.reserve(4096);
   g_kind.reserve(4096);
+  std::ostringstream arpath;
+  arpath << prefix << ".rank" << rank << ".allreduce.csv";
+  g_ar_path = arpath.str();
+  g_ar_start_ns.reserve(4096);
+  g_ar_dur_ns.reserve(4096);
+  g_ar_bytes.reserve(4096);
+  g_ar_n_tensors.reserve(4096);
+  g_ar_group_id.reserve(4096);
 }
 
 void SimpleProfRecordNegotiate(int64_t start_ns, int64_t end_ns) {
@@ -66,6 +84,18 @@ void SimpleProfRecordSynth(int64_t start_ns, int64_t end_ns) {
   g_kind.push_back(1);  // armed static-schedule local replay (no coordination)
 }
 
+void SimpleProfRecordAllreduce(int64_t start_ns, int64_t end_ns, int64_t bytes,
+                               int32_t n_tensors, int32_t group_id) {
+  if (!g_enabled) {
+    return;
+  }
+  g_ar_start_ns.push_back(start_ns);
+  g_ar_dur_ns.push_back(end_ns - start_ns);
+  g_ar_bytes.push_back(bytes);
+  g_ar_n_tensors.push_back(n_tensors);
+  g_ar_group_id.push_back(group_id);
+}
+
 void SimpleProfDump() {
   if (!g_enabled) {
     return;
@@ -78,6 +108,17 @@ void SimpleProfDump() {
   for (size_t i = 0; i < g_start_ns.size(); ++i) {
     f << g_start_ns[i] << "," << g_dur_ns[i] << ","
       << (g_kind[i] == 1 ? "synth" : "negotiate") << "\n";
+  }
+
+  // Allreduce lane (data movement) — separate file, clean schema.
+  std::ofstream af(g_ar_path, std::ios::out | std::ios::trunc);
+  if (af.is_open()) {
+    af << "start_ns,dur_ns,bytes,n_tensors,group_id\n";
+    for (size_t i = 0; i < g_ar_start_ns.size(); ++i) {
+      af << g_ar_start_ns[i] << "," << g_ar_dur_ns[i] << ","
+         << g_ar_bytes[i] << "," << g_ar_n_tensors[i] << ","
+         << g_ar_group_id[i] << "\n";
+    }
   }
 }
 
