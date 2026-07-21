@@ -11,13 +11,13 @@ Per-batch time distributions: baseline 166.3 ms · grouped 166.6 ms · bypass 16
 a three-way tie, expected at 2-GPU scale where the ~8.6 ms full-gradient allreduce hides
 completely under the ~160 ms backward pass.
 
-## gpu_negotiate_elimination
+## gpu_negotiate_time_and_events
 NEGOTIATE_ALLREDUCE in steady state (2nd half of run, native Horovod timeline):
 baseline 2,576 events at 13.4 ms mean span · grouped 2,542 at 3.8 ms · **bypass 0** —
 it negotiates only iteration 1 (161 events), arms after 14 cycles, then replays with no
 negotiation. The coordination-elimination result transfers to GPUs unchanged.
 
-## gpu_nccl_subop
+## gpu_nccl_allreduce
 Mean NCCL_ALLREDUCE sub-operation: baseline 3.30 ms → grouped 1.28 ms → bypass 1.29 ms
 (2.6× lower) — the 8 uniform 16 MB fusion buffers produce cheaper collectives than
 baseline's dynamic fusion. Invisible in batch time at this scale; single-run observation.
